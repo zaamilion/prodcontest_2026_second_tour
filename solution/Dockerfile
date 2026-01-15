@@ -4,10 +4,10 @@ WORKDIR /app
 
 RUN apk add --no-cache curl
 
-COPY ./solution/requirements.txt requirements.txt
+COPY requirements.txt requirements.txt
 RUN pip3 install --no-cache-dir -r requirements.txt
 
-COPY ./solution/ .
+COPY . .
 
 ENV SERVER_PORT=8080
 
