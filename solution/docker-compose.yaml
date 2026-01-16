@@ -1,0 +1,55 @@
+services:
+  antifraud-service:
+
+    build:
+      context: ..
+      dockerfile: ./solution/Dockerfile
+    ports:
+    - "8080:8080"
+    environment:
+      - ADMIN_EMAIL=admin@mail.ru
+      - ADMIN_FULLNAME=Test Test
+      - ADMIN_PASSWORD=123123123aA!
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_NAME=testdb
+      - DB_USER=postgres
+      - DB_PASSWORD=postgres
+      - RANDOM_SECRET=Jf/ZpZSxfMWnOexP48Mp1z200jd+8BVZ7ws6Uw5Jp/w=
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+  redis:
+    image: redis:7-alpine
+    container_name: antifraud-redis
+    ports:
+      - "6379:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+  postgres:
+    image: postgres:16-alpine
+    container_name: antifraud-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: testdb
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U postgres -d testdb -h 127.0.0.1 -p 5432" ]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  postgres_data:
+  redis_data:
