@@ -102,11 +102,11 @@ class UserAuth:
             admin_data = UserCreate(
                 email=settings.ADMIN_EMAIL,
                 password=settings.ADMIN_PASSWORD,
-                full_name=settings.ADMIN_FULLNAME,
+                fullName=settings.ADMIN_FULLNAME,
                 age=30,
                 region="ADMIN",
                 gender="MALE",
-                marital_status="SINGLE",
+                maritalStatus="SINGLE",
             )
             hashed_password = self.get_password_hash(admin_data.password)
             await self.db.create_user_with_role(

@@ -21,29 +21,29 @@ class MaritalStatus(str, Enum):
 class UserCreate(BaseModel):
     email: EmailStr = Field(..., max_length=254)
     password: str = Field(..., min_length=8, max_length=72)
-    full_name: str = Field(..., min_length=2, max_length=200)
+    fullName: str = Field(..., min_length=2, max_length=200)
     age: Optional[int] = Field(None, ge=18, le=120)
     region: Optional[str] = Field(None, max_length=32)
     gender: Optional[Gender] = None
-    marital_status: Optional[MaritalStatus] = None
+    maritalStatus: Optional[MaritalStatus] = None
 
 
 class UserUpdate(BaseModel):
-    full_name: Optional[str] = Field(None, min_length=2, max_length=200)
+    fullName: Optional[str] = Field(None, min_length=2, max_length=200)
     age: Optional[int] = Field(None, ge=18, le=120)
     region: Optional[str] = Field(None, max_length=32)
     gender: Optional[Gender] = None
-    marital_status: Optional[MaritalStatus] = None
+    maritalStatus: Optional[MaritalStatus] = None
 
 
 class UserResponse(BaseModel):
     id: str
     email: EmailStr
-    full_name: str
+    fullName: str
     age: Optional[int]
     region: Optional[str]
     gender: Optional[Gender]
-    marital_status: Optional[MaritalStatus]
+    maritalStatus: Optional[MaritalStatus]
     role: str
     is_active: bool
     created_at: datetime

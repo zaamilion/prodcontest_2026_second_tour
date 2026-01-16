@@ -59,11 +59,11 @@ class Database:
                     .values(
                         email=user_data.email,
                         password=hashed_password,
-                        full_name=user_data.full_name,
+                        fullName=user_data.fullName,
                         age=user_data.age,
                         region=user_data.region,
                         gender=user_data.gender,
-                        marital_status=user_data.marital_status,
+                        maritalStatus=user_data.maritalStatus,
                         is_active=True,
                     )
                     .returning(User)
@@ -113,11 +113,11 @@ class Database:
                     .values(
                         email=user_data.email,
                         password=hashed_password,
-                        full_name=user_data.full_name,
+                        fullName=user_data.fullName,
                         age=user_data.age,
                         region=user_data.region,
                         gender=user_data.gender,
-                        marital_status=user_data.marital_status,
+                        maritalStatus=user_data.maritalStatus,
                         is_active=True,
                         role=role,
                     )
