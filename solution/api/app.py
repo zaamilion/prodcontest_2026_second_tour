@@ -4,7 +4,7 @@ from utils.auth import auth_client
 from configs.settings import settings
 from api.routes import authentification, ping
 
-app = FastAPI()
+app = FastAPI(openapi_prefix="/api/v1")
 
 app.include_router(authentification.router)
 app.include_router(ping.router)
