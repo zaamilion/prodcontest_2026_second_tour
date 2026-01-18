@@ -36,7 +36,7 @@ class UserCreateByAdmin(BaseModel):
     region: Optional[str] = Field(None, max_length=32)
     gender: Optional[Gender] = None
     maritalStatus: Optional[MaritalStatus] = None
-    role: str = "USER"
+    role: str
 
     model_config = ConfigDict(extra="forbid")
 

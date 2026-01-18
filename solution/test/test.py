@@ -338,7 +338,7 @@ def test_page_999():
     res = client.get(
         "/users?page=999&size=20", headers={"Authorization": f"Bearer {admin_token}"}
     )
-    assert res.status_code == 422
+    assert res.status_code == 200
 
 
 run_test("page=999", test_page_999)

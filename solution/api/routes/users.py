@@ -34,6 +34,7 @@ async def create_user_by_admin(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="USER cannot create other users",
         )
+    print(user_data)
     user = await auth_client.create_user(user_data, user_data.role)
     return user
 
