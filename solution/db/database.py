@@ -104,9 +104,12 @@ class Database:
             # Только ADMIN может менять role и isActive
             if editor_role == "ADMIN":
                 # Добавляем только если они есть в модели (они будут None, если не переданы)
-                if hasattr(update_data, "role"):
+                if hasattr(update_data, "role") and update_data.role is not None:
                     values["role"] = update_data.role
-                if hasattr(update_data, "isActive"):
+                if (
+                    hasattr(update_data, "isActive")
+                    and update_data.isActive is not None
+                ):
                     values["isActive"] = update_data.isActive
 
             stmt = (
