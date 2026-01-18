@@ -44,6 +44,7 @@ async def custom_http_exception_handler(request: Request, exc: HTTPException):
         409: "CONFLICT",
         422: "VALIDATION_ERROR",
         423: "LOCKED",
+        500: "Error",
     }
     code = error_code_map.get(exc.status_code, "ERROR")
 

@@ -183,9 +183,6 @@ class Database:
             total_stmt = select(func.count(User.id))
             total_result = await session.execute(total_stmt)
             total = total_result.scalar_one()
-            if ceil(total / size) <= page:
-                raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY)
-            # Запрос пользователей с лимитом и смещением
             stmt = select(User).offset(offset).limit(size)
             result = await session.execute(stmt)
             users = result.scalars().all()

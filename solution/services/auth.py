@@ -49,8 +49,15 @@ class UserAuth:
     async def encode_access_token(
         self, user_id: str, role: str, expires_delta: timedelta
     ) -> str:
-        expire = datetime.now(timezone.utc) + expires_delta
-        to_encode = {"sub": user_id, "role": role, "exp": expire, "type": "access"}
+        iat = datetime.now(timezone.utc)
+        expire = iat + expires_delta
+        to_encode = {
+            "sub": user_id,
+            "role": role,
+            "exp": expire,
+            "iat": iat,
+            "type": "access",
+        }
         return jwt.encode(to_encode, settings.RANDOM_SECRET, algorithm="HS256")
 
     async def create_access_token(self, user: UserResponse):
