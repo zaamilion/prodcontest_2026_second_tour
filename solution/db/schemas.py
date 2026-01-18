@@ -1,5 +1,5 @@
 # db/schemas.py
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, ConfigDict
 from uuid import UUID as UUIDType
 from typing import Optional
 from datetime import datetime, timezone
@@ -19,7 +19,7 @@ class MaritalStatus(str, Enum):
 
 
 class UserCreate(BaseModel):
-    email: EmailStr = Field(..., max_length=254)
+    email: str = Field(..., max_length=254)
     password: str = Field(..., min_length=8, max_length=72)
     fullName: str = Field(..., min_length=2, max_length=200)
     age: Optional[int] = Field(None, ge=18, le=120)
@@ -28,26 +28,62 @@ class UserCreate(BaseModel):
     maritalStatus: Optional[MaritalStatus] = None
 
 
+class UserCreateByAdmin(BaseModel):
+    email: str = Field(..., max_length=254)
+    password: str = Field(..., min_length=8, max_length=72)
+    fullName: str = Field(..., min_length=2, max_length=200)
+    age: Optional[int] = Field(None, ge=18, le=120)
+    region: Optional[str] = Field(None, max_length=32)
+    gender: Optional[Gender] = None
+    maritalStatus: Optional[MaritalStatus] = None
+    role: str = "USER"
+
+    model_config = ConfigDict(extra="forbid")
+
+
 class UserUpdate(BaseModel):
-    fullName: Optional[str] = Field(None, min_length=2, max_length=200)
+    fullName: str = Field(..., min_length=2, max_length=200)  # ← обязательное!
+    age: int | None = Field(..., ge=18, le=120)
+    region: str | None = Field(..., max_length=32)
+    gender: Gender | None
+    maritalStatus: MaritalStatus | None
+    role: Optional[str] = None
+    isActive: Optional[bool] = None
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class UserUpdateBase(BaseModel):
+    fullName: str = Field(..., min_length=2, max_length=200)
     age: Optional[int] = Field(None, ge=18, le=120)
     region: Optional[str] = Field(None, max_length=32)
     gender: Optional[Gender] = None
     maritalStatus: Optional[MaritalStatus] = None
 
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+
+class UserUpdateByUser(UserUpdateBase):
+    pass
+
+
+class UserUpdateByAdmin(UserUpdateBase):
+    role: Optional[str] = None
+    isActive: Optional[bool] = None
+
 
 class UserResponse(BaseModel):
     id: str
-    email: EmailStr
+    email: str
     fullName: str
     age: Optional[int]
     region: Optional[str]
     gender: Optional[Gender]
     maritalStatus: Optional[MaritalStatus]
     role: str
-    is_active: bool
-    created_at: datetime
-    updated_at: datetime
+    isActive: bool
+    createdAt: datetime
+    updatedAt: datetime
 
     class Config:
         from_attributes = True
@@ -63,3 +99,8 @@ class UserResponse(BaseModel):
         if v and v.tzinfo is None:
             v = v.replace(tzinfo=timezone.utc)
         return v.isoformat().replace("+00:00", "Z")
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(..., max_length=254)
+    password: str = Field(..., min_length=8, max_length=72)

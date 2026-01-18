@@ -43,13 +43,13 @@ class User(Base):
     maritalStatus = Column(
         SQLEnum(*MARITAL_STATUS_ENUM, name="marital_status_enum"), nullable=True
     )
-    is_active = Column(Boolean, default=True, nullable=False)
-    created_at = Column(
+    isActive = Column(Boolean, default=True, nullable=False)
+    createdAt = Column(
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),
         nullable=False,
     )
-    updated_at = Column(
+    updatedAt = Column(
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),
         onupdate=lambda: datetime.now(timezone.utc),

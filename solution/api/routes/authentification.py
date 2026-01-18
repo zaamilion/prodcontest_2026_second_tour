@@ -1,13 +1,8 @@
 from fastapi import APIRouter
-from utils.auth import auth_client
-from db.schemas import UserCreate
+from services.auth import auth_client
+from db.schemas import UserCreate, LoginRequest
 
-router = APIRouter(prefix="/auth")
-
-
-@router.get("/ping")
-async def ping():
-    return {"status": "ok"}
+router = APIRouter(prefix="/auth", tags=["Auth"])
 
 
 @router.post("/register", status_code=201)
@@ -16,5 +11,5 @@ async def register(user: UserCreate):
 
 
 @router.post("/login")
-async def login(email: str, password: str):
-    return await auth_client.signin(email, password)
+async def login(credentials: LoginRequest):
+    return await auth_client.signin(credentials.email, credentials.password)
