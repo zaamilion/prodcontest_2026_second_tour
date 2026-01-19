@@ -4,7 +4,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy import select, insert, update, func
 from sqlalchemy.exc import IntegrityError
 from configs.settings import settings
-from .models import User, Base
+from .models import User, Base, AntiFraudRule
 from .schemas import (
     UserCreate,
     UserUpdateBase,
@@ -12,10 +12,13 @@ from .schemas import (
     UserUpdateByAdmin,
     UserUpdateByUser,
     UserCreateByAdmin,
+    AntiFraudRuleResponse,
+    AntiFraudRuleCreate,
+    AntiFraudRuleUpdate,
 )
 from fastapi import HTTPException, status
 from math import ceil
-from typing import Optional, Union
+from typing import Optional, Union, List
 from passlib.context import CryptContext
 
 
@@ -200,6 +203,86 @@ class Database:
                 "size": size,
                 "pages": ceil(total / size) if size > 0 else 0,
             }
+
+    async def create_anti_fraud_rule(
+        self, rule_data: AntiFraudRuleCreate
+    ) -> Optional[AntiFraudRuleResponse]:
+        async with self.async_session() as session:
+            try:
+                stmt = (
+                    insert(AntiFraudRule)
+                    .values(
+                        name=rule_data.name,
+                        description=rule_data.description,
+                        dslExpression=rule_data.dslExpression,
+                        enabled=rule_data.enabled,
+                        priority=rule_data.priority,
+                    )
+                    .returning(AntiFraudRule)
+                )
+                result = await session.execute(stmt)
+                await session.commit()
+                rule_obj = result.scalar_one()
+                return AntiFraudRuleResponse.model_validate(rule_obj)
+            except IntegrityError as e:
+                await session.rollback()
+                if "uq_anti_fraud_rule_name" in str(e.orig):
+                    raise HTTPException(409)
+                return None
+
+    async def get_anti_fraud_rule_by_id(
+        self, rule_id: str
+    ) -> Optional[AntiFraudRuleResponse]:
+        async with self.async_session() as session:
+            stmt = select(AntiFraudRule).where(AntiFraudRule.id == rule_id)
+            result = await session.execute(stmt)
+            rule_obj = result.scalar_one_or_none()
+            return AntiFraudRuleResponse.model_validate(rule_obj) if rule_obj else None
+
+    async def get_all_anti_fraud_rules(
+        self, enabled_only: bool = False
+    ) -> List[AntiFraudRuleResponse]:
+        async with self.async_session() as session:
+            stmt = select(AntiFraudRule)
+            if enabled_only:
+                stmt = stmt.where(AntiFraudRule.enabled.is_(True))
+            stmt = stmt.order_by(AntiFraudRule.priority.asc())
+            result = await session.execute(stmt)
+            rules = result.scalars().all()
+            return [AntiFraudRuleResponse.model_validate(rule) for rule in rules]
+
+    async def update_anti_fraud_rule(
+        self, rule_id: str, update_data: AntiFraudRuleUpdate
+    ) -> Optional[AntiFraudRuleResponse]:
+        async with self.async_session() as session:
+            # Фильтруем только переданные поля
+            values = {
+                k: v for k, v in update_data.model_dump().items() if v is not None
+            }
+            if not values:
+                return await self.get_anti_fraud_rule_by_id(rule_id)
+
+            stmt = (
+                update(AntiFraudRule)
+                .where(AntiFraudRule.id == rule_id)
+                .values(**values)
+                .returning(AntiFraudRule)
+            )
+            result = await session.execute(stmt)
+            await session.commit()
+            rule_obj = result.scalar_one_or_none()
+            return AntiFraudRuleResponse.model_validate(rule_obj) if rule_obj else None
+
+    async def delete_anti_fraud_rule(self, rule_id: str) -> bool:
+        async with self.async_session() as session:
+            stmt = (
+                update(AntiFraudRule)
+                .where(AntiFraudRule.id == rule_id)
+                .values(enabled=False)
+            )
+            result = await session.execute(stmt)
+            await session.commit()
+            return result.rowcount > 0
 
 
 db = Database()

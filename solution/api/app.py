@@ -1,8 +1,11 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Depends, status, Request
+from fastapi.responses import JSONResponse
+from fastapi.exceptions import RequestValidationError
+
 from db.database import db
 from services.auth import auth_client
 from configs.settings import settings
-from api.routes import authentification, ping, users
+from api.routes import authentification, ping, users, fraud_rules
 
 app = FastAPI(
     title="Anti-fraud Service API",
@@ -20,18 +23,13 @@ app = FastAPI(
 app.include_router(authentification.router)
 app.include_router(ping.router)
 app.include_router(users.router)
+app.include_router(fraud_rules.router)
 
 
 @app.on_event("startup")
 async def startup():
     await db.create_tables()
     await auth_client.create_admin_if_not_exists()
-
-
-# main.py или отдельный файл
-from fastapi import Request
-from fastapi.responses import JSONResponse
-from fastapi.exceptions import RequestValidationError
 
 
 @app.exception_handler(HTTPException)

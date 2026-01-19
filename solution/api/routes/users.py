@@ -3,7 +3,7 @@ from pydantic import Field
 from fastapi import APIRouter, Header, HTTPException, status, Depends, Request, Query
 from uuid import UUID
 from services.auth import auth_client
-from utils import auth_utils
+from utils.auth_utils import require_admin
 from db import schemas
 from db.database import db
 
@@ -16,11 +16,7 @@ async def get_users_list(
     size: int = Query(20, ge=1, le=100),
     current_user=Depends(auth_client.get_current_user),
 ):
-    if current_user.role != "ADMIN":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN, detail="Only ADMIN can list users"
-        )
-
+    await require_admin(current_user.role)
     return await db.get_users_paginated(page=page, size=size)
 
 
@@ -29,12 +25,7 @@ async def create_user_by_admin(
     user_data: schemas.UserCreateByAdmin,
     current_user=Depends(auth_client.get_current_user),
 ):
-    if current_user.role == "USER":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="USER cannot create other users",
-        )
-    print(user_data)
+    await require_admin(current_user)
     user = await auth_client.create_user(user_data, user_data.role)
     return user
 
@@ -51,12 +42,8 @@ async def update_me(
     current_user=Depends(auth_client.get_current_user),
 ):
     raw_body = await request.json()
-    if current_user.role == "USER":
-        if "role" in raw_body or "isActive" in raw_body:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="USER cannot modify 'role' or 'isActive'",
-            )
+    if "role" in raw_body or "isActive" in raw_body:
+        await require_admin(current_user)
     updated_user = await db.update_user_full(
         current_user.id, update_data, current_user.role
     )
@@ -67,8 +54,8 @@ async def update_me(
 async def get_user_by_id(
     user_id: UUID, current_user=Depends(auth_client.get_current_user)
 ):
-    if current_user.role != "ADMIN" and str(current_user.id) != str(user_id):
-        raise HTTPException(status_code=403, detail="Access denied")
+    if str(current_user.id) != str(user_id):
+        await require_admin(current_user)
     target_user = await db.get_user_by_id(str(user_id))
     if not target_user:
         raise HTTPException(status_code=404, detail="User not found")
@@ -85,14 +72,13 @@ async def update_user_by_id(
 ):
 
     raw_body = await request.json()
-    if current_user.role == "USER":
-        if str(user_id) != current_user.id:
-            raise HTTPException(status_code=403, detail="Access denied")
-        if "role" in raw_body or "isActive" in raw_body:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="USER cannot modify 'role' or 'isActive'",
-            )
+
+    if (
+        (str(user_id) != current_user.id)
+        or "role" in raw_body
+        or "isActive" in raw_body
+    ):
+        await require_admin(current_user)
     target_user = await db.get_user_by_id(str(user_id))
     updated_user = await db.update_user_full(
         target_user.id, update_data, current_user.role
@@ -105,14 +91,10 @@ async def delete_user(
     user_id: UUID, current_user=Depends(auth_client.get_current_user)
 ):
     print(current_user.dict())
-    if current_user.role == "USER":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="USER cannot delete other users",
-        )
+    await require_admin(current_user)
     deactivated_user = await db.deactivate_user(user_id)
     if deactivated_user is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="User doesn't exists"
         )
-    return None  # 204
+    return None

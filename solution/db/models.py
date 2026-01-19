@@ -8,6 +8,7 @@ from sqlalchemy import (
     Text,
     CheckConstraint,
     Enum as SQLEnum,
+    UniqueConstraint,
 )
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncAttrs
@@ -56,3 +57,32 @@ class User(Base):
         nullable=False,
     )
     role = Column(String(20), default="USER", nullable=False)
+
+
+class AntiFraudRule(Base):
+    __tablename__ = "anti_fraud_rules"
+    id = Column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+        unique=True,
+        nullable=False,
+    )
+    name = Column(String(120), nullable=False)
+    description = Column(Text)
+    dslExpression = Column(String(2000), nullable=False)
+    enabled = Column(Boolean, default=True, nullable=False)
+    priority = Column(Integer, default=100, nullable=False)
+    createdAt = Column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+    updatedAt = Column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+    __table_args__ = (UniqueConstraint("name", name="uq_anti_fraud_rule_name"),)
