@@ -1,7 +1,6 @@
-from lark import Lark, UnexpectedInput, Transformer, v_args
+from lark import Lark, UnexpectedInput, Transformer
 from typing import Any, Dict, List, Optional
 
-# --- Грамматика DSL ---
 _DSL_GRAMMAR = r"""
     ?start: expression
 
@@ -15,13 +14,7 @@ _DSL_GRAMMAR = r"""
 
     ?comparison: FIELD OPERATOR value
 
-    FIELD: "amount"
-         | "currency"
-         | "merchantId"
-         | "ipAddress"
-         | "deviceId"
-         | "user.age"
-         | "user.region"
+    FIELD: /[a-zA-Z][a-zA-Z0-9_.]*/
 
     OPERATOR: ">" | ">=" | "<" | "<=" | "=" | "!="
 
@@ -33,23 +26,34 @@ _DSL_GRAMMAR = r"""
     %ignore WS
 """
 
+_ALLOWED_FIELDS = [
+    "amount",
+    "currency",
+    "merchantId",
+    "ipAddress",
+    "deviceId",
+    "user.age",
+    "user.region",
+]
+_FIELD_CASE_MAP = {f.lower(): f for f in _ALLOWED_FIELDS}
+
 _parser = Lark(_DSL_GRAMMAR, parser="lalr")
 
 
-# --- AST-трансформер ---
 class _DslToAst(Transformer):
     def FIELD(self, token):
-        return str(token)
+        raw = token.value
+        return _FIELD_CASE_MAP.get(raw.lower(), raw)
 
     def OPERATOR(self, token):
-        return str(token)
+        return token.value
 
     def string(self, items):
-        s = str(items[0])
-        return s[1:-1]  # убираем одинарные кавычки
+        # items[0] — это объект Token, содержащий строку в кавычках
+        return items[0].value
 
     def number(self, items):
-        n = float(items[0])
+        n = float(items[0].value)  # ← Также используем .value
         return int(n) if n.is_integer() else n
 
     def comparison(self, items):
@@ -77,32 +81,112 @@ class _DslToAst(Transformer):
         return {"type": "or", "expressions": items}
 
 
-# --- Валидация уровня поддержки ---
+# --- Остальной код без изменений ---
+# (семантическая проверка, нормализация, уровень поддержки, сервис)
+
+
+# --- Семантическая проверка ---
+def _semantic_check(ast: dict) -> List[dict]:
+    errors = []
+    allowed_fields = set(_ALLOWED_FIELDS)
+
+    def walk(node):
+        if isinstance(node, dict):
+            if node.get("type") == "comparison":
+                field = node["field"]
+                if field not in allowed_fields:
+                    errors.append(
+                        {
+                            "code": "DSL_INVALID_FIELD",
+                            "message": f"Unknown field: {field}",
+                        }
+                    )
+                op = node["op"]
+                if field in ("currency", "merchantId", "ipAddress", "deviceId"):
+                    if op not in ("=", "!="):
+                        errors.append(
+                            {
+                                "code": "DSL_INVALID_OPERATOR",
+                                "message": f"Operator '{op}' not allowed for string field '{field}'",
+                            }
+                        )
+            for v in node.values():
+                if isinstance(v, (dict, list)):
+                    walk(v)
+        elif isinstance(node, list):
+            for item in node:
+                walk(item)
+
+    walk(ast)
+    return errors
+
+
+# --- Нормализация ---
+def _ast_to_dsl(ast: dict, parent_prec=0) -> str:
+    PREC = {"or": 1, "and": 2, "not": 3, "comparison": 4}
+    node_type = ast.get("type")
+
+    if node_type == "comparison":
+        field = ast["field"]
+        op = ast["op"]
+        value = ast["value"]
+        if isinstance(value, str):
+            value = f"'{value}'"
+        result = f"{field} {op} {value}"
+        current_prec = PREC["comparison"]
+
+    elif node_type == "not":
+        expr = _ast_to_dsl(ast["expr"], PREC["not"])
+        result = f"NOT {expr}"
+        current_prec = PREC["not"]
+
+    elif node_type == "and":
+        parts = [_ast_to_dsl(e, PREC["and"]) for e in ast["expressions"]]
+        result = " AND ".join(parts)
+        current_prec = PREC["and"]
+
+    elif node_type == "or":
+        parts = [_ast_to_dsl(e, PREC["or"]) for e in ast["expressions"]]
+        result = " OR ".join(parts)
+        current_prec = PREC["or"]
+
+    else:
+        raise ValueError(f"Unknown node type: {node_type}")
+
+    if parent_prec > current_prec:
+        return f"({result})"
+    return result
+
+
+# --- Уровень поддержки ---
 def _get_max_tier(ast: dict) -> int:
     tier = 0
+    allowed_fields = {
+        "amount": 1,
+        "currency": 2,
+        "merchantId": 2,
+        "ipAddress": 2,
+        "deviceId": 2,
+        "user.age": 5,
+        "user.region": 5,
+    }
 
     def walk(node):
         nonlocal tier
         if isinstance(node, dict):
             if node.get("type") == "comparison":
                 field = node["field"]
-                if field == "amount":
-                    tier = max(tier, 1)
-                elif field in ("currency", "merchantId", "ipAddress", "deviceId"):
-                    tier = max(tier, 2)
-                    op = node["op"]
-                    if op not in ("=", "!="):
-                        raise ValueError("DSL_INVALID_OPERATOR")
-                elif field in ("user.age", "user.region"):
-                    tier = max(tier, 5)
+                field_tier = allowed_fields.get(field, 0)
+                if field_tier == 0:
+                    return
+                tier = max(tier, field_tier)
             elif node.get("type") in ("and", "or"):
                 tier = max(tier, 3)
             elif node.get("type") == "not":
                 tier = max(tier, 4)
-
-            for value in node.values():
-                if isinstance(value, (dict, list)):
-                    walk(value)
+            for v in node.values():
+                if isinstance(v, (dict, list)):
+                    walk(v)
         elif isinstance(node, list):
             for item in node:
                 walk(item)
@@ -113,23 +197,10 @@ def _get_max_tier(ast: dict) -> int:
 
 # --- Основной сервис ---
 class DslService:
-    SUPPORTED_TIER = 5  # измените на 0 для Tier 0
+    SUPPORTED_TIER = 5
 
     @classmethod
     def validate(cls, dsl_expression: str) -> dict:
-        """
-        Валидация DSL-выражения.
-        Возвращает: {
-            "isValid": bool,
-            "normalizedExpression": str | None,
-            "errors": List[{
-                "code": str,
-                "message": str,
-                "position": int?,  # только для DSL_PARSE_ERROR
-                "near": str?       # только для DSL_PARSE_ERROR
-            }]
-        }
-        """
         if cls.SUPPORTED_TIER == 0:
             return {
                 "isValid": False,
@@ -145,6 +216,15 @@ class DslService:
         try:
             tree = _parser.parse(dsl_expression)
             ast = _DslToAst().transform(tree)
+
+            semantic_errors = _semantic_check(ast)
+            if semantic_errors:
+                return {
+                    "isValid": False,
+                    "normalizedExpression": None,
+                    "errors": semantic_errors,
+                }
+
             max_tier = _get_max_tier(ast)
             if max_tier > cls.SUPPORTED_TIER:
                 return {
@@ -157,13 +237,10 @@ class DslService:
                         }
                     ],
                 }
-            return {
-                "isValid": True,
-                "normalizedExpression": dsl_expression,
-                "errors": [],
-            }
+
+            normalized = _ast_to_dsl(ast)
+            return {"isValid": True, "normalizedExpression": normalized, "errors": []}
         except UnexpectedInput as e:
-            # Извлекаем позицию и контекст
             pos = e.pos_in_stream
             near = e.get_context(dsl_expression, span=20).strip()
             return {
@@ -178,35 +255,6 @@ class DslService:
                     }
                 ],
             }
-        except ValueError as e:
-            if str(e) == "DSL_INVALID_OPERATOR":
-                return {
-                    "isValid": False,
-                    "normalizedExpression": None,
-                    "errors": [
-                        {
-                            "code": "DSL_INVALID_OPERATOR",
-                            "message": "Operator not allowed for string field",
-                        }
-                    ],
-                }
-            elif str(e) == "DSL_INVALID_FIELD":
-                return {
-                    "isValid": False,
-                    "normalizedExpression": None,
-                    "errors": [
-                        {
-                            "code": "DSL_INVALID_FIELD",
-                            "message": "Unknown field in DSL expression",
-                        }
-                    ],
-                }
-            else:
-                return {
-                    "isValid": False,
-                    "normalizedExpression": None,
-                    "errors": [{"code": "DSL_PARSE_ERROR", "message": str(e)}],
-                }
         except Exception as e:
             return {
                 "isValid": False,
@@ -216,19 +264,18 @@ class DslService:
 
     @classmethod
     def evaluate(cls, dsl_expression: str, context: Dict[str, Any]) -> bool:
-        """
-        Безопасное выполнение DSL. Никогда не падает.
-        """
         if cls.SUPPORTED_TIER == 0:
             return False
 
         try:
             tree = _parser.parse(dsl_expression)
             ast = _DslToAst().transform(tree)
+            semantic_errors = _semantic_check(ast)
+            if semantic_errors:
+                return False
             max_tier = _get_max_tier(ast)
             if max_tier > cls.SUPPORTED_TIER:
                 return False
-
             return _evaluate_ast(ast, context)
         except Exception:
             return False
@@ -243,7 +290,6 @@ def _evaluate_ast(ast: dict, context: Dict[str, Any]) -> bool:
         op = ast["op"]
         right = ast["value"]
 
-        # Получаем значение из контекста
         if field == "amount":
             left = context["transaction"]["amount"]
         elif field == "currency":
@@ -259,13 +305,11 @@ def _evaluate_ast(ast: dict, context: Dict[str, Any]) -> bool:
         elif field == "user.region":
             left = context["user"].get("region")
         else:
-            return False  # неизвестное поле → false
+            return False
 
-        # Семантика null: если user.age/user.region == null → false
         if left is None and field.startswith("user."):
             return False
 
-        # Выполняем сравнение
         if op == "=":
             return left == right
         if op == "!=":
