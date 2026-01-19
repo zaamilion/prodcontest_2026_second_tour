@@ -3,7 +3,7 @@ from pydantic import Field
 from fastapi import APIRouter, Header, HTTPException, status, Depends, Request, Query
 from uuid import UUID
 from services.auth import auth_client
-from utils.auth_utils import require_admin
+from utils.auth_utils import require_admin, get_current_user_if_admin
 from db import schemas
 from db.database import db
 
@@ -23,9 +23,8 @@ async def get_users_list(
 @router.post("", status_code=status.HTTP_201_CREATED)
 async def create_user_by_admin(
     user_data: schemas.UserCreateByAdmin,
-    current_user=Depends(auth_client.get_current_user),
+    current_user=Depends(get_current_user_if_admin),
 ):
-    await require_admin(current_user)
     user = await auth_client.create_user(user_data, user_data.role)
     return user
 
@@ -43,7 +42,7 @@ async def update_me(
 ):
     raw_body = await request.json()
     if "role" in raw_body or "isActive" in raw_body:
-        await require_admin(current_user)
+        await require_admin(current_user.role)
     updated_user = await db.update_user_full(
         current_user.id, update_data, current_user.role
     )
@@ -55,7 +54,7 @@ async def get_user_by_id(
     user_id: UUID, current_user=Depends(auth_client.get_current_user)
 ):
     if str(current_user.id) != str(user_id):
-        await require_admin(current_user)
+        await require_admin(current_user.role)
     target_user = await db.get_user_by_id(str(user_id))
     if not target_user:
         raise HTTPException(status_code=404, detail="User not found")
@@ -78,7 +77,7 @@ async def update_user_by_id(
         or "role" in raw_body
         or "isActive" in raw_body
     ):
-        await require_admin(current_user)
+        await require_admin(current_user.role)
     target_user = await db.get_user_by_id(str(user_id))
     updated_user = await db.update_user_full(
         target_user.id, update_data, current_user.role
@@ -91,7 +90,7 @@ async def delete_user(
     user_id: UUID, current_user=Depends(auth_client.get_current_user)
 ):
     print(current_user.dict())
-    await require_admin(current_user)
+    await require_admin(current_user.role)
     deactivated_user = await db.deactivate_user(user_id)
     if deactivated_user is None:
         raise HTTPException(

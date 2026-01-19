@@ -23,6 +23,7 @@ TEST_USER_1 = {
     "region": "RU-MOW",
     "gender": "MALE",
     "maritalStatus": "SINGLE",
+    "role": "USER",
 }
 
 TEST_USER_2 = {
@@ -33,6 +34,7 @@ TEST_USER_2 = {
     "region": "RU-SPB",
     "gender": "FEMALE",
     "maritalStatus": "MARRIED",
+    "role": "USER",
 }
 
 TEST_USER_3 = {
@@ -43,6 +45,7 @@ TEST_USER_3 = {
     "region": "RU-KDA",
     "gender": "MALE",
     "maritalStatus": "DIVORCED",
+    "role": "USER",
 }
 
 client = httpx.Client(base_url=BASE_URL, timeout=10.0)
@@ -198,6 +201,7 @@ regular_user = {
     "region": "RU-MSK",
     "gender": "FEMALE",
     "maritalStatus": "SINGLE",
+    "role": "USER",
     # role по умолчанию = "USER"
 }
 res = assert_status(
