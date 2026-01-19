@@ -1,7 +1,7 @@
 # db/schemas.py
 from pydantic import BaseModel, Field, field_validator, ConfigDict
 from uuid import UUID as UUIDType
-from typing import Optional
+from typing import Optional, List
 from datetime import datetime, timezone
 from enum import Enum
 
@@ -145,3 +145,24 @@ class AntiFraudRuleResponse(BaseModel):
         if v and v.tzinfo is None:
             v = v.replace(tzinfo=timezone.utc)
         return v.isoformat().replace("+00:00", "Z")
+
+
+class DslValidateRequest(BaseModel):
+    dslExpression: str = Field(..., min_length=3, max_length=2000)
+
+
+class DslValidateResponse(BaseModel):
+    isValid: bool
+    errors: List[dict]  # [{"code": "...", "message": "..."}]
+
+
+class AntiFraudRuleCreate(BaseModel):
+    name: str = Field(..., min_length=3, max_length=120)
+    description: Optional[str] = Field(None, max_length=500)
+    dslExpression: str = Field(..., min_length=3, max_length=2000)
+    enabled: bool = True
+    priority: int = Field(100, ge=1)
+
+
+class AntiFraudRuleUpdate(AntiFraudRuleCreate):
+    pass  # PUT требует все поля
