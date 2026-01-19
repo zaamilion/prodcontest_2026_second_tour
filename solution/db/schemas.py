@@ -153,6 +153,7 @@ class DslValidateRequest(BaseModel):
 
 class DslValidateResponse(BaseModel):
     isValid: bool
+    normalizedExpression: Optional[str]
     errors: List[dict]  # [{"code": "...", "message": "..."}]
 
 
