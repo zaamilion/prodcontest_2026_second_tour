@@ -150,9 +150,6 @@ def _ast_to_dsl(ast: dict, parent_prec=0) -> str:
         result = " OR ".join(parts)
         current_prec = PREC["or"]
 
-    else:
-        raise ValueError(f"Unknown node type: {node_type}")
-
     if parent_prec > current_prec:
         return f"({result})"
     return result

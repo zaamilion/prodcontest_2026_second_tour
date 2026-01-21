@@ -37,14 +37,10 @@ class UserAuth:
             if datetime.fromtimestamp(exp_timestamp, tz=timezone.utc) < datetime.now(
                 timezone.utc
             ):
-                raise HTTPException(
-                    status.HTTP_401_UNAUTHORIZED, detail="Access token expired"
-                )
+                raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="UNAUTHORIZED")
             return data
         except jwt.exceptions.DecodeError:
-            raise HTTPException(
-                status.HTTP_401_UNAUTHORIZED, detail="Invalid access token"
-            )
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="UNAUTHORIZED")
 
     async def encode_access_token(
         self, user_id: str, role: str, expires_delta: timedelta
@@ -78,7 +74,7 @@ class UserAuth:
         existing = await self.db.get_user_by_email(user_data.email)
         if existing:
             raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT, detail="Email already registered"
+                status_code=status.HTTP_409_CONFLICT, detail="EMAIL_ALREADY_EXISTS"
             )
 
         # Хэшируем пароль
@@ -88,11 +84,6 @@ class UserAuth:
         new_user = await self.db.create_user_with_role(
             user_data=user_data, hashed_password=hashed_password, role=role
         )
-        if not new_user:
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="Failed to create user",
-            )
         return new_user
 
     async def signup(
@@ -107,17 +98,17 @@ class UserAuth:
         if not user:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Incorrect email or password",
+                detail="UNAUTHORIZED",
             )
         if not user.isActive:
             raise HTTPException(
-                status_code=status.HTTP_423_LOCKED, detail="User account is deactivated"
+                status_code=status.HTTP_423_LOCKED, detail="USER_INACTIVE"
             )
         user_password_hash = await self.db.get_user_password_hash(user.id)
         if not self.verify_password(password, user_password_hash):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Incorrect email or password",
+                detail="UNAUTHORIZED",
             )
         response = await self.create_access_token(user)
         return response
@@ -150,12 +141,10 @@ class UserAuth:
             payload = self.decode_access_token(token)
             user_id: str = payload.get("sub")
             if user_id is None:
-                raise HTTPException(
-                    status_code=401, detail="Invalid token, user_id is None"
-                )
+                raise HTTPException(status_code=401, detail="UNAUTHORIZED")
             return await db.get_user_by_id(user_id)
         except Exception as e:
-            raise HTTPException(status_code=401, detail=f"Exception: {e}")
+            raise HTTPException(status_code=401, detail="UNAUTHORIZED")
 
 
 auth_client = UserAuth(db)

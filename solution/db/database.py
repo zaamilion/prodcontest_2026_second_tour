@@ -4,7 +4,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy import select, insert, update, func
 from sqlalchemy.exc import IntegrityError
 from configs.settings import settings
-from .models import User, Base, AntiFraudRule
+from .models import User, Base, AntiFraudRule, RuleResultDB, Transaction
 from .schemas import (
     UserCreate,
     UserUpdateBase,
@@ -15,11 +15,17 @@ from .schemas import (
     AntiFraudRuleResponse,
     AntiFraudRuleCreate,
     AntiFraudRuleUpdate,
+    TransactionResponse,
+    TransactionDecision,
+    RuleResult,
+    Location,
 )
 from fastapi import HTTPException, status
 from math import ceil
 from typing import Optional, Union, List
 from passlib.context import CryptContext
+from datetime import datetime
+import json
 
 
 class Database:
@@ -227,14 +233,14 @@ class Database:
             except IntegrityError as e:
                 await session.rollback()
                 if "uq_anti_fraud_rule_name" in str(e.orig):
-                    raise HTTPException(409)
+                    raise HTTPException(409, detail="RULE_NAME_ALREADY_EXISTS")
                 return None
 
     async def get_anti_fraud_rule_by_id(
-        self, rule_id: str
+        self, ruleId: str
     ) -> Optional[AntiFraudRuleResponse]:
         async with self.async_session() as session:
-            stmt = select(AntiFraudRule).where(AntiFraudRule.id == rule_id)
+            stmt = select(AntiFraudRule).where(AntiFraudRule.id == ruleId)
             result = await session.execute(stmt)
             rule_obj = result.scalar_one_or_none()
             return AntiFraudRuleResponse.model_validate(rule_obj) if rule_obj else None
@@ -252,7 +258,7 @@ class Database:
             return [AntiFraudRuleResponse.model_validate(rule) for rule in rules]
 
     async def update_anti_fraud_rule(
-        self, rule_id: str, update_data: AntiFraudRuleUpdate
+        self, ruleId: str, update_data: AntiFraudRuleUpdate
     ) -> Optional[AntiFraudRuleResponse]:
         async with self.async_session() as session:
             # Фильтруем только переданные поля
@@ -260,11 +266,11 @@ class Database:
                 k: v for k, v in update_data.model_dump().items() if v is not None
             }
             if not values:
-                return await self.get_anti_fraud_rule_by_id(rule_id)
+                return await self.get_anti_fraud_rule_by_id(ruleId)
 
             stmt = (
                 update(AntiFraudRule)
-                .where(AntiFraudRule.id == rule_id)
+                .where(AntiFraudRule.id == ruleId)
                 .values(**values)
                 .returning(AntiFraudRule)
             )
@@ -273,16 +279,199 @@ class Database:
             rule_obj = result.scalar_one_or_none()
             return AntiFraudRuleResponse.model_validate(rule_obj) if rule_obj else None
 
-    async def delete_anti_fraud_rule(self, rule_id: str) -> bool:
+    async def delete_anti_fraud_rule(self, ruleId: str) -> bool:
         async with self.async_session() as session:
             stmt = (
                 update(AntiFraudRule)
-                .where(AntiFraudRule.id == rule_id)
+                .where(AntiFraudRule.id == ruleId)
                 .values(enabled=False)
             )
             result = await session.execute(stmt)
             await session.commit()
             return result.rowcount > 0
+
+    async def get_active_anti_fraud_rules(self):
+        async with self.async_session() as session:
+            stmt = select(AntiFraudRule).where(AntiFraudRule.enabled == True)
+            result = await session.execute(stmt)
+            return result.scalars().all()
+
+    async def get_user_profile_for_dsl(self, user_id: str) -> dict:
+        """Возвращает профиль пользователя для контекста DSL"""
+        async with self.async_session() as session:
+            stmt = select(User).where(User.id == user_id)
+            result = await session.execute(stmt)
+            user = result.scalar_one_or_none()
+            if not user:
+                return {}
+            return {"age": user.age, "region": user.region}
+
+    async def create_transaction(
+        self,
+        user_id: str,
+        amount: float,
+        currency: str,
+        status: str,
+        merchant_id: Optional[str],
+        merchant_category_code: Optional[str],
+        ip_address: Optional[str],
+        device_id: Optional[str],
+        channel: Optional[str],
+        location: Optional[Location],
+        is_fraud: bool,
+    ) -> TransactionResponse:
+        async with self.async_session() as session:
+            stmt = (
+                insert(Transaction)
+                .values(
+                    user_id=user_id,
+                    amount=amount,
+                    currency=currency,
+                    status=status,
+                    merchant_id=merchant_id,
+                    merchant_category_code=merchant_category_code,
+                    ip_address=ip_address,
+                    device_id=device_id,
+                    channel=channel,
+                    location_country=location.country if location else None,
+                    location_city=location.city if location else None,
+                    location_latitude=location.latitude if location else None,
+                    location_longitude=location.longitude if location else None,
+                    is_fraud=is_fraud,
+                )
+                .returning(Transaction)
+            )
+            result = await session.execute(stmt)
+            await session.commit()
+            tx = result.scalar_one()
+            return TransactionResponse(
+                id=str(tx.id),
+                userId=str(tx.user_id),
+                amount=tx.amount,
+                currency=tx.currency,
+                status=tx.status,
+                merchantId=tx.merchant_id,
+                merchantCategoryCode=tx.merchant_category_code,
+                ipAddress=tx.ip_address,
+                deviceId=tx.device_id,
+                channel=tx.channel,
+                location=(
+                    Location(
+                        country=tx.location_country,
+                        city=tx.location_city,
+                        latitude=tx.location_latitude,
+                        longitude=tx.location_longitude,
+                    )
+                    if tx.location_country
+                    else None
+                ),
+                isFraud=tx.is_fraud,
+                createdAt=tx.created_at,
+            )
+
+    async def save_rule_results(
+        self, transaction_id: str, rule_results: List[RuleResult]
+    ):
+        async with self.async_session() as session:
+            for result in rule_results:
+                stmt = insert(RuleResultDB).values(
+                    transaction_id=transaction_id,
+                    rule_id=result.ruleId,
+                    rule_name=result.ruleName,
+                    priority=result.priority,
+                    enabled=result.enabled,
+                    matched=result.matched,
+                    description=result.description,
+                )
+                await session.execute(stmt)
+            await session.commit()
+
+    async def get_transaction_with_rules(self, transaction_id: str):
+        async with self.async_session() as session:
+            # Получаем транзакцию
+            tx_stmt = select(Transaction).where(Transaction.id == transaction_id)
+            tx_result = await session.execute(tx_stmt)
+            tx = tx_result.scalar_one_or_none()
+            if not tx:
+                return None
+
+            # Получаем результаты правил
+            rules_stmt = select(RuleResultDB).where(
+                RuleResultDB.transaction_id == transaction_id
+            )
+            rules_result = await session.execute(rules_stmt)
+            rules = rules_result.scalars().all()
+
+            rule_results = [
+                RuleResult(
+                    ruleId=str(r.rule_id),
+                    ruleName=r.rule_name,
+                    priority=r.priority,
+                    enabled=r.enabled,
+                    matched=r.matched,
+                    description=r.description,
+                )
+                for r in rules
+            ]
+
+            transaction_response = TransactionResponse(
+                id=str(tx.id),
+                userId=str(tx.user_id),
+                amount=tx.amount,
+                currency=tx.currency,
+                status=tx.status,
+                merchantId=tx.merchant_id,
+                merchantCategoryCode=tx.merchant_category_code,
+                ipAddress=tx.ip_address,
+                deviceId=tx.device_id,
+                channel=tx.channel,
+                location=(
+                    Location(
+                        country=tx.location_country,
+                        city=tx.location_city,
+                        latitude=tx.location_latitude,
+                        longitude=tx.location_longitude,
+                    )
+                    if tx.location_country
+                    else None
+                ),
+                isFraud=tx.is_fraud,
+                createdAt=tx.created_at,
+            )
+
+            return TransactionDecision(
+                transaction=transaction_response, ruleResults=rule_results
+            )
+
+    async def get_transactions_filtered(
+        self,
+        user_id: str,
+        status: Optional[str] = None,
+        is_fraud: Optional[bool] = None,
+        from_time: Optional[datetime] = None,
+        to_time: Optional[datetime] = None,
+        page: int = 0,
+        size: int = 20,
+    ):
+        async with self.async_session() as session:
+            stmt = select(Transaction).where(Transaction.user_id == user_id)
+
+            if status:
+                stmt = stmt.where(Transaction.status == status)
+            if is_fraud is not None:
+                stmt = stmt.where(Transaction.is_fraud == is_fraud)
+            stmt = stmt.offset(page * size).limit(size)
+
+            result = await session.execute(stmt)
+            transactions = result.scalars().all()
+
+            # Для каждого транзакции получаем результаты правил
+            results = []
+            for tx in transactions:
+                full_tx = await self.get_transaction_with_rules(str(tx.id))
+                results.append(full_tx)
+
+            return results
 
 
 db = Database()

@@ -1,8 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Request
 from services.dsl import DslService
 from db.schemas import *
 from utils.auth_utils import get_current_user_if_admin
 from db.database import db
+from utils import exceptions
 
 router = APIRouter(prefix="/fraud-rules", tags=["Anti-Fraud Rules"])
 
@@ -17,19 +18,18 @@ async def validate_dsl(
 
 @router.post("", response_model=AntiFraudRuleResponse, status_code=201)
 async def create_rule(
+    request: Request,
     rule: AntiFraudRuleCreate,
     current_user=Depends(get_current_user_if_admin),
 ):
     # Валидация DSL
     validation = DslService.validate(rule.dslExpression)
     if not validation["isValid"]:
-        raise HTTPException(status_code=422, detail=validation["errors"])
+        return exceptions.DSL_VALIDATION_ERROR(request, validation["errors"])
 
     created = await db.create_anti_fraud_rule(rule)
     if not created:
-        raise HTTPException(
-            status_code=409, detail="Rule with this name already exists"
-        )
+        raise HTTPException(status_code=409, detail="RULE_NAME_ALREADY_EXISTS")
     return created
 
 
@@ -45,12 +45,13 @@ async def get_rule(
 ):
     rule = await db.get_anti_fraud_rule_by_id(rule_id)
     if not rule:
-        raise HTTPException(status_code=404, detail="Rule not found")
+        raise HTTPException(status_code=404, detail="NOT_FOUND")
     return rule
 
 
 @router.put("/{rule_id}", response_model=AntiFraudRuleResponse)
 async def update_rule(
+    request: Request,
     rule_id: str,
     update: AntiFraudRuleUpdate,
     current_user=Depends(get_current_user_if_admin),
@@ -58,11 +59,11 @@ async def update_rule(
     # Валидация DSL
     validation = DslService.validate(update.dslExpression)
     if not validation["isValid"]:
-        raise HTTPException(status_code=422, detail=validation["errors"])
+        return exceptions.DSL_VALIDATION_ERROR(request, validation["errors"])
 
     updated = await db.update_anti_fraud_rule(rule_id, update)
     if not updated:
-        raise HTTPException(status_code=404, detail="Rule not found")
+        raise HTTPException(status_code=404, detail="NOT_FOUND")
     return updated
 
 
@@ -73,4 +74,4 @@ async def delete_rule(
 ):
     success = await db.delete_anti_fraud_rule(rule_id)
     if not success:
-        raise HTTPException(status_code=404, detail="Rule not found")
+        raise HTTPException(status_code=404, detail="NOT_FOUND")

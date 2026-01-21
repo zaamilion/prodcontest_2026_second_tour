@@ -1,9 +1,12 @@
 # db/schemas.py
-from pydantic import BaseModel, Field, field_validator, ConfigDict
+from pydantic import BaseModel, Field, field_validator, ConfigDict, validator
 from uuid import UUID as UUIDType
-from typing import Optional, List
-from datetime import datetime, timezone
+from typing import Optional, List, Dict, Any
+from datetime import datetime, timezone, timedelta
+
 from enum import Enum
+
+import re
 
 
 class Gender(str, Enum):
@@ -167,3 +170,114 @@ class AntiFraudRuleCreate(BaseModel):
 
 class AntiFraudRuleUpdate(AntiFraudRuleCreate):
     pass  # PUT требует все поля
+
+
+class Location(BaseModel):
+    country: str = Field(..., min_length=2, max_length=2)
+    city: Optional[str] = Field(None, max_length=128)
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+
+    @validator("country")
+    def country_must_be_uppercase(cls, v):
+        if not v.isupper():
+            raise ValueError("Country must be uppercase")
+        return v
+
+    @validator("latitude")
+    def validate_latitude(cls, v, values):
+        if v is not None and (v < -90 or v > 90):
+            raise ValueError("Latitude must be between -90 and 90")
+        return v
+
+    @validator("longitude")
+    def validate_longitude(cls, v, values):
+        if v is not None and (v < -180 or v > 180):
+            raise ValueError("Longitude must be between -180 and 180")
+        return v
+
+
+# --- Transaction Create ---
+class TransactionCreate(BaseModel):
+    userId: Optional[str] = None  # Только для ADMIN
+    amount: float = Field(..., ge=0.01, le=999999999.99)
+    currency: str = Field(..., min_length=3, max_length=3)
+    merchantId: Optional[str] = Field(None, max_length=64)
+    merchantCategoryCode: Optional[str] = Field(None, min_length=4, max_length=4)
+    ipAddress: Optional[str] = Field(None, max_length=64)
+    deviceId: Optional[str] = Field(None, max_length=128)
+    channel: Optional[str] = None  # "WEB", "MOBILE", "POS", "OTHER"
+    location: Optional[Location] = None
+
+    @field_validator("userId", mode="before")
+    @classmethod
+    def uuid_to_str(cls, v):
+        if isinstance(v, UUIDType):
+            return str(v)
+        return v
+
+    @validator("currency")
+    def currency_must_be_uppercase(cls, v):
+        if not v.isupper():
+            raise ValueError("Currency must be uppercase")
+        return v
+
+    @validator("merchantCategoryCode")
+    def mcc_must_be_digits(cls, v):
+        if v and not v.isdigit():
+            raise ValueError("MCC must be 4 digits")
+        return v
+
+
+# --- Rule Result ---
+class RuleResult(BaseModel):
+    ruleId: str
+    ruleName: str
+    priority: int
+    enabled: bool
+    matched: bool
+    description: str
+
+    @field_validator("ruleId", mode="before")
+    @classmethod
+    def uuid_to_str(cls, v):
+        if isinstance(v, UUIDType):
+            return str(v)
+        return v
+
+
+# --- Transaction Response ---
+class TransactionResponse(BaseModel):
+    id: str
+    userId: str
+    amount: float
+    currency: str
+    status: str  # "APPROVED" or "DECLINED"
+    merchantId: Optional[str] = None
+    merchantCategoryCode: Optional[str] = None
+    ipAddress: Optional[str] = None
+    deviceId: Optional[str] = None
+    channel: Optional[str] = None
+    location: Optional[Location] = None
+    isFraud: bool
+    createdAt: datetime
+
+
+# --- Full Transaction Response ---
+class TransactionDecision(BaseModel):
+    transaction: TransactionResponse
+    ruleResults: List[RuleResult]
+
+
+# --- Filters for GET /transactions ---
+class TransactionFilters(BaseModel):
+    userId: Optional[str] = None
+    status: Optional[str] = None  # "APPROVED", "DECLINED"
+    isFraud: Optional[bool] = None
+    from_: Optional[datetime] = Field(None, alias="from")
+    to: Optional[datetime] = None
+    page: int = 0
+    size: int = 20
+
+    class Config:
+        allow_population_by_field_name = True

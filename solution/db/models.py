@@ -4,6 +4,7 @@ from sqlalchemy import (
     String,
     Integer,
     Boolean,
+    Float,
     DateTime,
     Text,
     CheckConstraint,
@@ -64,7 +65,7 @@ class AntiFraudRule(Base):
     id = Column(
         UUID(as_uuid=True),
         primary_key=True,
-        default=uuid.uuid4,
+        default=uuid.uuid4,  # генерируем UUID4 (рекомендуется вместо UUID1)
         unique=True,
         nullable=False,
     )
@@ -86,3 +87,41 @@ class AntiFraudRule(Base):
     )
 
     __table_args__ = (UniqueConstraint("name", name="uq_anti_fraud_rule_name"),)
+
+
+class Transaction(Base):
+    __tablename__ = "transactions"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), nullable=False)
+    amount = Column(Float, nullable=False)
+    currency = Column(String(3), nullable=False)
+    status = Column(String(20), nullable=False)  # APPROVED/DECLINED
+    merchant_id = Column(String(64))
+    merchant_category_code = Column(String(4))
+    ip_address = Column(String(64))
+    device_id = Column(String(128))
+    channel = Column(String(20))
+    location_country = Column(String(2))
+    location_city = Column(String(128))
+    location_latitude = Column(Float)
+    location_longitude = Column(Float)
+    is_fraud = Column(Boolean, nullable=False)
+    created_at = Column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+
+class RuleResultDB(Base):
+    __tablename__ = "rule_results"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    transaction_id = Column(UUID(as_uuid=True), nullable=False)
+    rule_id = Column(UUID(as_uuid=True), nullable=False)
+    rule_name = Column(String(120), nullable=False)
+    priority = Column(Integer, nullable=False)
+    enabled = Column(Boolean, nullable=False)
+    matched = Column(Boolean, nullable=False)
+    description = Column(String(500), nullable=False)

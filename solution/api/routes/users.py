@@ -57,7 +57,7 @@ async def get_user_by_id(
         await require_admin(current_user.role)
     target_user = await db.get_user_by_id(str(user_id))
     if not target_user:
-        raise HTTPException(status_code=404, detail="User not found")
+        raise HTTPException(status_code=404, detail="NOT_FOUND")
 
     return target_user
 
@@ -93,7 +93,5 @@ async def delete_user(
     await require_admin(current_user.role)
     deactivated_user = await db.deactivate_user(user_id)
     if deactivated_user is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="User doesn't exists"
-        )
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="NOT_FOUND")
     return None

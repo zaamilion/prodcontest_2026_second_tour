@@ -5,7 +5,7 @@ from fastapi.exceptions import RequestValidationError
 from db.database import db
 from services.auth import auth_client
 from configs.settings import settings
-from api.routes import authentification, ping, users, fraud_rules
+from api.routes import authentification, ping, users, fraud_rules, transactions
 
 app = FastAPI(
     title="Anti-fraud Service API",
@@ -24,6 +24,7 @@ app.include_router(authentification.router)
 app.include_router(ping.router)
 app.include_router(users.router)
 app.include_router(fraud_rules.router)
+app.include_router(transactions.router)
 
 
 @app.on_event("startup")
@@ -34,19 +35,24 @@ async def startup():
 
 @app.exception_handler(HTTPException)
 async def custom_http_exception_handler(request: Request, exc: HTTPException):
-    error_code_map = {
-        400: "BAD_REQUEST",
-        401: "UNAUTHORIZED",
-        403: "FORBIDDEN",
-        404: "NOT_FOUND",
-        409: "CONFLICT",
-        422: "VALIDATION_ERROR",
-        423: "LOCKED",
-        500: "Error",
+    status_code = exc.status_code
+    detail = exc.detail
+    if status_code == 422:
+        detail = "VALIDATION_FAILED"
+    details_map = {
+        "BAD_REQUEST": "невалидный JSON, неподдерживаемый Content-Type",
+        "VALIDATION_FAILED": "поля не прошли валидацию",
+        "UNAUTHORIZED": "невалидные данные для входа",
+        "FORBIDDEN": "недостаточно прав или доступ к чужому ресурсу",
+        "NOT_FOUND": "ресурс не найден",
+        "EMAIL_ALREADY_EXISTS": "email уже занят",
+        "USER_INACTIVE": "пользователь деактивирован",
+        "RULE_NAME_ALREADY_EXISTS": "правило с таким именем уже существует",
+        "INTERNAL_SERVER_ERROR": "внутренняя ошибка сервера",
     }
-    code = error_code_map.get(exc.status_code, "ERROR")
-
+    code = detail
+    detail = details_map.get(code, "Unknown error")
     return JSONResponse(
         status_code=exc.status_code,
-        content={"code": code, "path": request.url.path, "detail": exc.detail},
+        content={"code": code, "path": request.url.path, "detail": detail},
     )
