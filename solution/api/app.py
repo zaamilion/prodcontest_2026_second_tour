@@ -6,8 +6,7 @@ from db.database import db
 from services.auth import auth_client
 from configs.settings import settings
 from api.routes import authentification, ping, users, fraud_rules, transactions
-import datetime
-from datetime import timezone
+from datetime import timezone, datetime
 import uuid
 
 app = FastAPI(
@@ -50,13 +49,10 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
         # Получаем rejectedValue из контекста
         rejected_value = None
 
-        # Способ 1: из error["input"]
         if "input" in error:
             rejected_value = error["input"]
-        # Способ 2: из error["ctx"]["input"] (для value_error)
         elif "ctx" in error and "input" in error["ctx"]:
             rejected_value = error["ctx"]["input"]
-        # Способ 3: парсим из сообщения (крайний случай)
         elif "ctx" in error and "error" in error["ctx"]:
             # Для ошибок валидаторов с ValueError
             try:

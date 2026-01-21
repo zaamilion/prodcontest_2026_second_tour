@@ -172,6 +172,7 @@ class AntiFraudRuleUpdate(AntiFraudRuleCreate):
     pass  # PUT требует все поля
 
 
+# schemas.py
 class Location(BaseModel):
     country: str = Field(..., min_length=2, max_length=2)
     city: Optional[str] = Field(None, max_length=128)
@@ -182,20 +183,20 @@ class Location(BaseModel):
     def country_must_be_uppercase(cls, v):
         if not v.isupper():
             raise ValueError("Country must be uppercase")
-        if len(v) != 2:
-            raise ValueError("Country code must be exactly 2 characters")
         return v
 
     @validator("latitude")
     def validate_latitude(cls, v, values):
-        if v is not None and (v < -90 or v > 90):
-            raise ValueError("Latitude must be between -90 and 90")
+        if v is not None:
+            if v < -90 or v > 90:
+                raise ValueError(f"Latitude must be between -90 and 90, got {v}")
         return v
 
     @validator("longitude")
     def validate_longitude(cls, v, values):
-        if v is not None and (v < -180 or v > 180):
-            raise ValueError("Longitude must be between -180 and 180")
+        if v is not None:
+            if v < -180 or v > 180:
+                raise ValueError(f"Longitude must be between -180 and 180, got {v}")
         return v
 
 

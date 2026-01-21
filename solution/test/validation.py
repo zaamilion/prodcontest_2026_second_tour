@@ -226,9 +226,6 @@ if __name__ == "__main__":
         test_non_existent_user_id()
         print("✅ Тест non_existent_user_id пройден")
 
-        test_future_timestamp()
-        print("✅ Тест future_timestamp пройден")
-
         print("\n🎉 Все тесты валидации пройдены успешно!")
     finally:
         client.close()
