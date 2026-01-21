@@ -8,6 +8,7 @@ from configs.settings import settings
 from api.routes import authentification, ping, users, fraud_rules, transactions
 from datetime import timezone, datetime
 import uuid
+from utils import utils
 
 app = FastAPI(
     title="Anti-fraud Service API",
@@ -71,6 +72,9 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
             FieldError(
                 field=field_path, issue=error["msg"], rejectedValue=rejected_value
             )
+        )
+        field_errors = sorted(
+            field_errors, key=lambda e: utils.error_priority({"field": e.field})
         )
 
     return JSONResponse(
