@@ -1,7 +1,7 @@
 from fastapi import FastAPI, HTTPException, Depends, status, Request
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
-
+from db.schemas import ValidationErrorResponse, FieldError
 from db.database import db
 from services.auth import auth_client
 from configs.settings import settings
@@ -31,6 +31,20 @@ app.include_router(transactions.router)
 async def startup():
     await db.create_tables()
     await auth_client.create_admin_if_not_exists()
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    field_errors = []
+    for error in exc.errors():
+        # Извлекаем путь к полю из loc
+        field_path = ".".join(str(loc) for loc in error["loc"][1:])  # пропускаем "body"
+        field_errors.append(FieldError(field=field_path, issue=error["msg"]))
+
+    return JSONResponse(
+        status_code=422,
+        content=ValidationErrorResponse(fieldErrors=field_errors).dict(),
+    )
 
 
 @app.exception_handler(HTTPException)

@@ -281,3 +281,13 @@ class TransactionFilters(BaseModel):
 
     class Config:
         allow_population_by_field_name = True
+
+
+class FieldError(BaseModel):
+    field: str
+    issue: str
+
+
+class ValidationErrorResponse(BaseModel):
+    code: str = "VALIDATION_FAILED"
+    fieldErrors: List[FieldError]
