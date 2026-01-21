@@ -1,6 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Query, Request
 from fastapi.responses import JSONResponse
-from db.schemas import TransactionCreate, TransactionDecision, TransactionFilters
+from db.schemas import (
+    TransactionCreate,
+    TransactionDecision,
+    TransactionFilters,
+    PaginatedResponse,
+)
 from services.transactions import process_transaction
 from db.database import Database, db
 from services.auth import auth_client
@@ -56,7 +61,8 @@ async def get_transaction(
     return transaction
 
 
-@router.get("", response_model=list)
+# routes/transactions.py
+@router.get("", response_model=PaginatedResponse)
 async def get_transactions_list(
     userId: Optional[str] = None,
     status: Optional[str] = None,
@@ -67,11 +73,13 @@ async def get_transactions_list(
     size: int = Query(20, ge=1, le=100),
     current_user=Depends(auth_client.get_current_user),
 ):
-    # Для USER фильтр по userId игнорируется, только свои транзакции
-    effective_user_id = userId if current_user.role == "ADMIN" else current_user.id
+    if current_user.role == "ADMIN":
+        filter_user_id = userId
+    else:
+        filter_user_id = current_user.id
 
-    transactions = await db.get_transactions_filtered(
-        user_id=effective_user_id,
+    transactions, total = await db.get_transactions_with_count(
+        user_id=filter_user_id,
         status=status,
         is_fraud=isFraud,
         from_time=from_,
@@ -79,4 +87,5 @@ async def get_transactions_list(
         page=page,
         size=size,
     )
-    return transactions
+
+    return PaginatedResponse(items=transactions, page=page, size=size, total=total)

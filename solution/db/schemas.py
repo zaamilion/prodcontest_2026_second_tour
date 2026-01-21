@@ -299,3 +299,10 @@ class ValidationErrorResponse(BaseModel):
     timestamp: str  # ISO 8601
     path: str
     fieldErrors: List[FieldError]
+
+
+class PaginatedResponse(BaseModel):
+    items: List[TransactionResponse]
+    page: int
+    size: int
+    total: int

@@ -473,5 +473,56 @@ class Database:
 
             return results
 
+    async def get_transactions_with_count(
+        self,
+        user_id: Optional[str] = None,  # Теперь может быть None
+        status: Optional[str] = None,
+        is_fraud: Optional[bool] = None,
+        from_time: Optional[datetime] = None,
+        to_time: Optional[datetime] = None,
+        page: int = 0,
+        size: int = 20,
+    ):
+        async with self.async_session() as session:
+            # Базовый запрос
+            count_stmt = select(func.count(Transaction.id))
+            stmt = select(Transaction)
+
+            # Фильтр по пользователю (только если user_id не None)
+            if user_id is not None:
+                count_stmt = count_stmt.where(Transaction.user_id == user_id)
+                stmt = stmt.where(Transaction.user_id == user_id)
+
+            # Остальные фильтры
+            if status:
+                count_stmt = count_stmt.where(Transaction.status == status)
+                stmt = stmt.where(Transaction.status == status)
+            if is_fraud is not None:
+                count_stmt = count_stmt.where(Transaction.is_fraud == is_fraud)
+                stmt = stmt.where(Transaction.is_fraud == is_fraud)
+            if from_time:
+                count_stmt = count_stmt.where(Transaction.created_at >= from_time)
+                stmt = stmt.where(Transaction.created_at >= from_time)
+            if to_time:
+                count_stmt = count_stmt.where(Transaction.created_at <= to_time)
+                stmt = stmt.where(Transaction.created_at <= to_time)
+
+            # Подсчёт общего количества
+            count_result = await session.execute(count_stmt)
+            total = count_result.scalar_one()
+
+            # Получение транзакций
+            stmt = stmt.order_by(Transaction.created_at.desc())
+            stmt = stmt.offset(page * size).limit(size)
+
+            result = await session.execute(stmt)
+            transactions = result.scalars().all()
+            full_transactions = []
+            for tx in transactions:
+                full_tx = await self.get_transaction_with_rules(str(tx.id))
+                full_transactions.append(full_tx.transaction)
+
+            return full_transactions, total
+
 
 db = Database()
