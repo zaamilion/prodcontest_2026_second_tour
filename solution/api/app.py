@@ -56,8 +56,9 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 
     return JSONResponse(
         status_code=422,
-        path=str(request.url),
-        content=ValidationErrorResponse(fieldErrors=field_errors).dict(),
+        content=ValidationErrorResponse(
+            fieldErrors=field_errors, path=str(request.url)
+        ).dict(),
     )
 
 
