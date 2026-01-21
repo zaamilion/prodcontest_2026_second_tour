@@ -6,6 +6,9 @@ from db.database import db
 from services.auth import auth_client
 from configs.settings import settings
 from api.routes import authentification, ping, users, fraud_rules, transactions
+import datetime
+from datetime import timezone
+import uuid
 
 app = FastAPI(
     title="Anti-fraud Service API",
@@ -33,20 +36,46 @@ async def startup():
     await auth_client.create_admin_if_not_exists()
 
 
-# main.py
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    # Генерируем traceId и timestamp
+    trace_id = str(uuid.uuid4())
+    timestamp = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
     field_errors = []
     for error in exc.errors():
         # Извлекаем путь к полю
         field_path = ".".join(str(loc) for loc in error["loc"][1:])
 
-        # Получаем rejectedValue
+        # Получаем rejectedValue из контекста
         rejected_value = None
+
+        # Способ 1: из error["input"]
         if "input" in error:
             rejected_value = error["input"]
+        # Способ 2: из error["ctx"]["input"] (для value_error)
         elif "ctx" in error and "input" in error["ctx"]:
             rejected_value = error["ctx"]["input"]
+        # Способ 3: парсим из сообщения (крайний случай)
+        elif "ctx" in error and "error" in error["ctx"]:
+            # Для ошибок валидаторов с ValueError
+            try:
+                # Ищем исходные данные в контексте запроса
+                body = await request.json()
+
+                # Рекурсивно находим значение по пути
+                def get_nested_value(obj, path_parts):
+                    if not path_parts:
+                        return obj
+                    key = path_parts[0]
+                    if isinstance(obj, dict) and key in obj:
+                        return get_nested_value(obj[key], path_parts[1:])
+                    return None
+
+                path_parts = error["loc"][1:]  # пропускаем "body"
+                rejected_value = get_nested_value(body, path_parts)
+            except:
+                rejected_value = None
 
         field_errors.append(
             FieldError(
@@ -57,7 +86,10 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     return JSONResponse(
         status_code=422,
         content=ValidationErrorResponse(
-            fieldErrors=field_errors, path=str(request.url)
+            traceId=trace_id,
+            timestamp=timestamp,
+            path=request.url.path,  # Только путь, без домена
+            fieldErrors=field_errors,
         ).dict(),
     )
 

@@ -288,9 +288,13 @@ class TransactionFilters(BaseModel):
 class FieldError(BaseModel):
     field: str
     issue: str
+    rejectedValue: Optional[Any] = None
 
 
 class ValidationErrorResponse(BaseModel):
     code: str = "VALIDATION_FAILED"
+    message: str = "Некоторые поля не прошли валидацию"
+    traceId: str  # UUID для трейсинга
+    timestamp: str  # ISO 8601
     path: str
     fieldErrors: List[FieldError]
