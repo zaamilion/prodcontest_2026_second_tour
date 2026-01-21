@@ -53,13 +53,20 @@ async def update_me(
 
 @router.get("/{user_id}")
 async def get_user_by_id(
-    user_id: UUID, current_user=Depends(auth_client.get_current_user)
+    request: Request, user_id: UUID, current_user=Depends(auth_client.get_current_user)
 ):
     if str(current_user.id) != str(user_id):
         await require_admin(current_user.role)
     target_user = await db.get_user_by_id(str(user_id))
     if not target_user:
-        raise HTTPException(status_code=404, detail="NOT_FOUND")
+        return JSONResponse(
+            status_code=404,
+            content={
+                "code": "NOT_FOUND",
+                "path": request.url.path,
+                "details": {"userId": str(user_id)},
+            },
+        )
 
     return target_user
 
@@ -100,7 +107,7 @@ async def delete_user(
             content={
                 "code": "NOT_FOUND",
                 "path": request.url.path,
-                "detail": {"userId": user_id},
+                "details": {"userId": user_id},
             },
         )
     return None

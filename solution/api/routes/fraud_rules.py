@@ -52,7 +52,7 @@ async def get_rule(
             content={
                 "code": "NOT_FOUND",
                 "path": request.url.path,
-                "detail": {"ruleId": rule_id},
+                "details": {"ruleId": rule_id},
             },
         )
     return rule
@@ -77,7 +77,7 @@ async def update_rule(
             content={
                 "code": "NOT_FOUND",
                 "path": request.url.path,
-                "detail": {"ruleId": rule_id},
+                "details": {"ruleId": rule_id},
             },
         )
     return updated
@@ -96,6 +96,6 @@ async def delete_rule(
             content={
                 "code": "NOT_FOUND",
                 "path": request.url.path,
-                "detail": {"ruleId": rule_id},
+                "details": {"ruleId": rule_id},
             },
         )

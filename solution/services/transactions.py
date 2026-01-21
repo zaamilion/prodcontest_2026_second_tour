@@ -32,7 +32,7 @@ async def process_transaction(
             content={
                 "code": "NOT_FOUND",
                 "path": "/api/v1/transactions",
-                "detail": {"userId": target_user_id},
+                "details": {"userId": target_user_id},
             },
         )
     print(user.isActive)

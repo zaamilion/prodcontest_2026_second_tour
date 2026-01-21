@@ -40,7 +40,7 @@ async def get_transaction(
             content={
                 "code": "NOT_FOUND",
                 "path": request.url.path,
-                "detail": {"transactionId": transaction_id},
+                "details": {"transactionId": transaction_id},
             },
         )
 
