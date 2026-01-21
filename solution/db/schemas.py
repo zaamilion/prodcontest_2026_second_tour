@@ -182,6 +182,8 @@ class Location(BaseModel):
     def country_must_be_uppercase(cls, v):
         if not v.isupper():
             raise ValueError("Country must be uppercase")
+        if len(v) != 2:
+            raise ValueError("Country code must be exactly 2 characters")
         return v
 
     @validator("latitude")
@@ -290,4 +292,5 @@ class FieldError(BaseModel):
 
 class ValidationErrorResponse(BaseModel):
     code: str = "VALIDATION_FAILED"
+    path: str
     fieldErrors: List[FieldError]

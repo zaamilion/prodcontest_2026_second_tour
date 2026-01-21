@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi import APIRouter, Depends, HTTPException, status, Query, Request
+from fastapi.responses import JSONResponse
 from db.schemas import TransactionCreate, TransactionDecision, TransactionFilters
 from services.transactions import process_transaction
 from db.database import Database, db
@@ -28,12 +29,20 @@ async def create_transaction(
 
 @router.get("/{transaction_id}", response_model=TransactionDecision)
 async def get_transaction(
+    request: Request,
     transaction_id: str,
     current_user=Depends(auth_client.get_current_user),
 ):
     transaction = await db.get_transaction_with_rules(transaction_id)
     if not transaction:
-        raise HTTPException(status_code=404, detail="Transaction not found")
+        return JSONResponse(
+            status_code=404,
+            content={
+                "code": "NOT_FOUND",
+                "path": request.url.path,
+                "detail": {"transactionId": transaction_id},
+            },
+        )
 
     # Проверка прав доступа
     if (

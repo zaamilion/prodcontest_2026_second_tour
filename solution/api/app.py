@@ -33,16 +33,30 @@ async def startup():
     await auth_client.create_admin_if_not_exists()
 
 
+# main.py
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
     field_errors = []
     for error in exc.errors():
-        # Извлекаем путь к полю из loc
-        field_path = ".".join(str(loc) for loc in error["loc"][1:])  # пропускаем "body"
-        field_errors.append(FieldError(field=field_path, issue=error["msg"]))
+        # Извлекаем путь к полю
+        field_path = ".".join(str(loc) for loc in error["loc"][1:])
+
+        # Получаем rejectedValue
+        rejected_value = None
+        if "input" in error:
+            rejected_value = error["input"]
+        elif "ctx" in error and "input" in error["ctx"]:
+            rejected_value = error["ctx"]["input"]
+
+        field_errors.append(
+            FieldError(
+                field=field_path, issue=error["msg"], rejectedValue=rejected_value
+            )
+        )
 
     return JSONResponse(
         status_code=422,
+        path=str(request.url),
         content=ValidationErrorResponse(fieldErrors=field_errors).dict(),
     )
 

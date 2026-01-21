@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Request
+from fastapi.responses import JSONResponse
 from services.dsl import DslService
 from db.schemas import *
 from utils.auth_utils import get_current_user_if_admin
@@ -40,12 +41,20 @@ async def get_rules_list(current_user=Depends(get_current_user_if_admin)):
 
 @router.get("/{rule_id}", response_model=AntiFraudRuleResponse)
 async def get_rule(
+    request: Request,
     rule_id: str,
     current_user=Depends(get_current_user_if_admin),
 ):
     rule = await db.get_anti_fraud_rule_by_id(rule_id)
     if not rule:
-        raise HTTPException(status_code=404, detail="NOT_FOUND")
+        return JSONResponse(
+            status_code=404,
+            content={
+                "code": "NOT_FOUND",
+                "path": request.url.path,
+                "detail": {"ruleId": rule_id},
+            },
+        )
     return rule
 
 
@@ -63,15 +72,30 @@ async def update_rule(
 
     updated = await db.update_anti_fraud_rule(rule_id, update)
     if not updated:
-        raise HTTPException(status_code=404, detail="NOT_FOUND")
+        return JSONResponse(
+            status_code=404,
+            content={
+                "code": "NOT_FOUND",
+                "path": request.url.path,
+                "detail": {"ruleId": rule_id},
+            },
+        )
     return updated
 
 
 @router.delete("/{rule_id}", status_code=204)
 async def delete_rule(
+    request: Request,
     rule_id: str,
     current_user=Depends(get_current_user_if_admin),
 ):
     success = await db.delete_anti_fraud_rule(rule_id)
     if not success:
-        raise HTTPException(status_code=404, detail="NOT_FOUND")
+        return JSONResponse(
+            status_code=404,
+            content={
+                "code": "NOT_FOUND",
+                "path": request.url.path,
+                "detail": {"ruleId": rule_id},
+            },
+        )

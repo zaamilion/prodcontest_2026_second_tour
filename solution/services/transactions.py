@@ -1,4 +1,5 @@
 from services.dsl import DslService
+from fastapi.responses import JSONResponse
 from db.database import Database
 from db.schemas import TransactionCreate, TransactionDecision, RuleResult
 from typing import Dict, Any, List
@@ -26,7 +27,14 @@ async def process_transaction(
     user = await db.get_user_by_id(target_user_id)
 
     if not user:
-        raise HTTPException(404, "NOT_FOUND")
+        return JSONResponse(
+            status_code=404,
+            content={
+                "code": "NOT_FOUND",
+                "path": "/api/v1/transactions",
+                "detail": {"userId": target_user_id},
+            },
+        )
     print(user.isActive)
     if not user.isActive:
         raise HTTPException(403, "FORBIDDEN")
