@@ -56,7 +56,7 @@ async def process_transaction(
             "ipAddress": transaction_data.ipAddress,
             "deviceId": transaction_data.deviceId,
         },
-        "user": user_profile,
+        "user": {"age": user.age, "region": user.region},
     }
     is_fraud = False  # инициализация
 
