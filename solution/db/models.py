@@ -99,6 +99,7 @@ class Transaction(Base):
     status = Column(String(20), nullable=False)  # APPROVED/DECLINED
     merchant_id = Column(String(64))
     merchant_category_code = Column(String(4))
+    timestamp = Column(DateTime(timezone=True), nullable=False, index=True)
     ip_address = Column(String(64))
     device_id = Column(String(128))
     channel = Column(String(20))
@@ -107,6 +108,7 @@ class Transaction(Base):
     location_latitude = Column(Float)
     location_longitude = Column(Float)
     is_fraud = Column(Boolean, nullable=False)
+    metadata_json = Column("metadata", Text)
     created_at = Column(
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),

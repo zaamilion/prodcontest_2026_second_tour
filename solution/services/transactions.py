@@ -37,11 +37,12 @@ async def process_transaction(
         )
     print(user.isActive)
     if not user.isActive:
-        raise HTTPException(403, "FORBIDDEN")
+        raise HTTPException(403, detail="FORBIDDEN")
+
     # Загружаем активные правила
     rules = await db.get_active_anti_fraud_rules()
 
-    rules.sort(key=lambda r: (r.priority))
+    rules.sort(key=lambda r: (r.priority, r.id))
 
     rule_results = []
     is_fraud = False
@@ -49,7 +50,6 @@ async def process_transaction(
     # Применяем все правила
     for rule in rules:
         try:
-            # Контекст для DSL
             context = {
                 "transaction": {
                     "amount": transaction_data.amount,
@@ -69,13 +69,13 @@ async def process_transaction(
             else:
                 description = f"Правило не сработало: {rule.dslExpression}"
 
-        except Exception:
+        except Exception as e:
             matched = False
-            description = f"Ошибка выполнения правила: {rule.dslExpression}"
+            description = f"Ошибка выполнения правила: {str(e)}"
 
         rule_results.append(
             RuleResult(
-                ruleId=rule.id,
+                ruleId=str(rule.id),
                 ruleName=rule.name,
                 priority=rule.priority,
                 enabled=rule.enabled,
@@ -83,7 +83,6 @@ async def process_transaction(
                 description=description,
             )
         )
-
     status = "DECLINED" if is_fraud else "APPROVED"
 
     transaction = await db.create_transaction(
@@ -93,14 +92,15 @@ async def process_transaction(
         status=status,
         merchant_id=transaction_data.merchantId,
         merchant_category_code=transaction_data.merchantCategoryCode,
+        timestamp=transaction_data.timestamp,
         ip_address=transaction_data.ipAddress,
         device_id=transaction_data.deviceId,
         channel=transaction_data.channel,
         location=transaction_data.location,
         is_fraud=is_fraud,
+        metadata=transaction_data.metadata,
     )
 
-    # Сохраняем результаты правил
     await db.save_rule_results(transaction.id, rule_results)
 
     return TransactionDecision(transaction=transaction, ruleResults=rule_results)

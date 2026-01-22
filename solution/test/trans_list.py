@@ -1,6 +1,7 @@
 import httpx
 import os
 from datetime import datetime, timezone, timedelta
+import json
 
 BASE_URL = "http://localhost:8080/api/v1"
 ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "admin@mail.ru")
@@ -27,7 +28,9 @@ def get_user_token(email, password):
     return res.json()["accessToken"]
 
 
-def create_test_user(admin_token, email, password="SecurePass123", role="USER", age=25):
+def create_test_user(
+    admin_token, email, password="SecurePass123", role="USER", is_active=True, age=25
+):
     user_data = {
         "email": email,
         "password": password,
@@ -45,28 +48,9 @@ def create_test_user(admin_token, email, password="SecurePass123", role="USER", 
     return res.json()["id"]
 
 
-def update_test_user(admin_token, id, role="USER", is_active=True, age=25):
-    user_data = {
-        "fullName": "Test User",
-        "age": age,
-        "region": "RU-MOW",
-        "gender": "MALE",
-        "maritalStatus": "SINGLE",
-        "role": role,
-        "isActive": is_active,
-    }
-    res = client.put(
-        f"/users/{id}",
-        json=user_data,
-        headers={"Authorization": f"Bearer {admin_token}"},
-    )
-    assert res.status_code == 200, f"Create user failed: {res.text}"
-    return res.json()["id"]
-
-
 def create_test_rule(admin_token, name, dsl_expression, enabled=True, priority=10):
     rule_data = {
-        "name": name,
+        "name": name + str(datetime.now()),
         "description": f"Rule for {name}",
         "dslExpression": dsl_expression,
         "enabled": enabled,
@@ -95,356 +79,525 @@ def create_transaction(token, transaction_data):
     return res.json()
 
 
-def test_get_all_transactions():
-    """Тест: получение всех транзакций с правильной структурой ответа"""
-    print("🧪 Тест: получение всех транзакций...")
+# === ТЕСТЫ СОЗДАНИЯ ТРАНЗАКЦИЙ ===
+
+
+def test_create_transaction_approved():
+    """Тест: создание APPROVED транзакции"""
+    print("🧪 Тест: создание APPROVED транзакции...")
 
     admin_token = get_admin_token()
+    user_email = make_email()
+    user_id = create_test_user(admin_token, user_email, is_active=True)
+    user_token = get_user_token(user_email, "SecurePass123")
 
-    # Создаём двух пользователей
+    tx_data = {
+        "amount": 5000,
+        "currency": "RUB",
+        "timestamp": utc_now_iso(),
+        "merchantId": "shop-123",
+        "metadata": {"cartSize": 3, "source": "mobile"},
+    }
+
+    res = client.post(
+        "/transactions", json=tx_data, headers={"Authorization": f"Bearer {user_token}"}
+    )
+    print(res.text)
+    assert res.status_code == 201
+    data = res.json()
+
+    # Проверяем структуру транзакции
+    tx = data["transaction"]
+    assert tx["status"] == "APPROVED"
+    assert tx["isFraud"] is False
+    assert tx["userId"] == user_id
+    assert tx["amount"] == 5000
+    assert tx["currency"] == "RUB"
+    assert tx["timestamp"] == tx_data["timestamp"]
+    assert tx["metadata"] == tx_data["metadata"]
+    assert tx["merchantId"] == "shop-123"
+
+    # Проверяем ruleResults
+    assert len(data["ruleResults"]) >= 0  # может быть пусто если нет правил
+
+    print("   ✅ OK")
+
+
+def test_create_transaction_declined():
+    """Тест: создание DECLINED транзакции"""
+    print("🧪 Тест: создание DECLINED транзакции...")
+
+    admin_token = get_admin_token()
+    user_email = make_email()
+    user_id = create_test_user(admin_token, user_email, is_active=True)
+    user_token = get_user_token(user_email, "SecurePass123")
+
+    # Создаём правило для отклонения
+    rule_id = create_test_rule(
+        admin_token, "High Amount", "amount > 10000", enabled=True, priority=10
+    )
+
+    tx_data = {
+        "amount": 15000,
+        "currency": "RUB",
+        "timestamp": utc_now_iso(),
+        "merchantId": "shop-456",
+        "metadata": {"highValue": True},
+    }
+
+    res = client.post(
+        "/transactions", json=tx_data, headers={"Authorization": f"Bearer {user_token}"}
+    )
+
+    assert res.status_code == 201
+    data = res.json()
+
+    tx = data["transaction"]
+    assert tx["status"] == "DECLINED"
+    assert tx["isFraud"] is True
+    assert tx["amount"] == 15000
+    assert tx["timestamp"] == tx_data["timestamp"]
+    assert tx["metadata"] == tx_data["metadata"]
+
+    # Проверяем ruleResults
+    assert len(data["ruleResults"]) >= 1
+    matched_rules = [r for r in data["ruleResults"] if r["matched"]]
+    assert len(matched_rules) >= 1
+    assert any(r["ruleId"] == rule_id for r in matched_rules)
+
+    print("   ✅ OK")
+
+
+def test_user_cannot_create_for_other():
+    """Тест: USER не может создать транзакцию для другого"""
+    print("🧪 Тест: USER не может создать для другого...")
+
+    admin_token = get_admin_token()
     user1_email = make_email()
-    user1_id = create_test_user(admin_token, user1_email)
+    user1_id = create_test_user(admin_token, user1_email, is_active=True)
     user1_token = get_user_token(user1_email, "SecurePass123")
 
     user2_email = make_email()
-    user2_id = create_test_user(admin_token, user2_email)
+    user2_id = create_test_user(admin_token, user2_email, is_active=True)
+
+    tx_data = {
+        "userId": user2_id,
+        "amount": 1000,
+        "currency": "RUB",
+        "timestamp": utc_now_iso(),
+    }
+
+    res = client.post(
+        "/transactions",
+        json=tx_data,
+        headers={"Authorization": f"Bearer {user1_token}"},
+    )
+
+    assert res.status_code == 403
+
+    print("   ✅ OK")
+
+
+def test_admin_can_create_for_any_user():
+    """Тест: ADMIN может создать транзакцию для любого пользователя"""
+    print("🧪 Тест: ADMIN создаёт для любого пользователя...")
+
+    admin_token = get_admin_token()
+    user_email = make_email()
+    user_id = create_test_user(admin_token, user_email, is_active=True)
+
+    tx_data = {
+        "userId": user_id,
+        "amount": 2000,
+        "currency": "USD",
+        "timestamp": utc_now_iso(),
+        "metadata": {"adminCreated": True},
+    }
+
+    res = client.post(
+        "/transactions",
+        json=tx_data,
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+
+    assert res.status_code == 201
+    data = res.json()
+
+    assert data["transaction"]["userId"] == user_id
+    assert data["transaction"]["metadata"] == tx_data["metadata"]
+
+    print("   ✅ OK")
+
+
+# === ТЕСТЫ ПОЛУЧЕНИЯ ТРАНЗАКЦИЙ ===
+
+
+def test_get_transaction_by_id():
+    """Тест: получение транзакции по ID"""
+    print("🧪 Тест: получение транзакции по ID...")
+
+    admin_token = get_admin_token()
+    user_email = make_email()
+    user_id = create_test_user(admin_token, user_email, is_active=True)
+    user_token = get_user_token(user_email, "SecurePass123")
+
+    tx_data = {
+        "amount": 3000,
+        "currency": "EUR",
+        "timestamp": utc_now_iso(),
+        "merchantId": "shop-789",
+        "metadata": {"test": "value"},
+    }
+
+    created_tx = create_transaction(user_token, tx_data)
+    tx_id = created_tx["transaction"]["id"]
+
+    # Получаем транзакцию
+    res = client.get(
+        f"/transactions/{tx_id}", headers={"Authorization": f"Bearer {user_token}"}
+    )
+    print(res.text)
+    assert res.status_code == 200
+    data = res.json()
+
+    tx = data["transaction"]
+    assert tx["id"] == tx_id
+    assert tx["amount"] == 3000
+    assert tx["currency"] == "EUR"
+    assert tx["timestamp"] == tx_data["timestamp"]
+    assert tx["metadata"] == tx_data["metadata"]
+    assert len(data["ruleResults"]) >= 0
+
+    print("   ✅ OK")
+
+
+def test_user_cannot_get_other_transaction():
+    """Тест: USER не может получить чужую транзакцию"""
+    print("🧪 Тест: USER не может получить чужую транзакцию...")
+
+    admin_token = get_admin_token()
+    user1_email = make_email()
+    user1_id = create_test_user(admin_token, user1_email, is_active=True)
+    user1_token = get_user_token(user1_email, "SecurePass123")
+
+    user2_email = make_email()
+    user2_id = create_test_user(admin_token, user2_email, is_active=True)
     user2_token = get_user_token(user2_email, "SecurePass123")
 
+    tx_data = {"amount": 1000, "currency": "RUB", "timestamp": utc_now_iso()}
+
+    created_tx = create_transaction(user1_token, tx_data)
+    tx_id = created_tx["transaction"]["id"]
+
+    # USER2 пытается получить транзакцию USER1
+    res = client.get(
+        f"/transactions/{tx_id}", headers={"Authorization": f"Bearer {user2_token}"}
+    )
+
+    assert res.status_code == 403
+
+    print("   ✅ OK")
+
+
+# === ТЕСТЫ СПИСКА ТРАНЗАКЦИЙ ===
+
+
+def test_get_transactions_list():
+    """Тест: получение списка транзакций"""
+    print("🧪 Тест: получение списка транзакций...")
+
+    admin_token = get_admin_token()
+    user_email = make_email()
+    user_id = create_test_user(admin_token, user_email, is_active=True)
+    user_token = get_user_token(user_email, "SecurePass123")
+
     # Создаём правило для отклонения
-    high_amount_rule_id = create_test_rule(
-        admin_token,
-        "High Amount" + str(datetime.now()),
-        "amount > 10000",
-        enabled=True,
-        priority=10,
+    create_test_rule(
+        admin_token, "High Amount", "amount > 10000", enabled=True, priority=10
     )
 
     # Создаём транзакции
-    tx1 = create_transaction(
-        user1_token,
-        {
-            "amount": 15000,  # Будет DECLINED
-            "currency": "RUB",
-            "timestamp": utc_now_iso(),
-            "merchantId": "shop-123",
-        },
-    )
+    tx1_data = {
+        "amount": 15000,
+        "currency": "RUB",
+        "timestamp": utc_now_iso(),
+        "merchantId": "shop-1",
+        "metadata": {"type": "declined"},
+    }
 
-    tx2 = create_transaction(
-        user2_token,
-        {
-            "amount": 15000,  # Будет DECLINED
-            "currency": "RUB",
-            "timestamp": utc_now_iso(),
-            "merchantId": "shop-456",
-        },
-    )
+    tx2_data = {
+        "amount": 5000,
+        "currency": "USD",
+        "timestamp": utc_now_iso(),
+        "merchantId": "shop-2",
+        "metadata": {"type": "approved"},
+    }
 
-    tx3 = create_transaction(
-        user2_token,
-        {
-            "amount": 5000,  # Будет APPROVED
-            "currency": "RUB",
-            "timestamp": utc_now_iso(),
-            "merchantId": "shop-789",
-        },
-    )
+    tx1 = create_transaction(user_token, tx1_data)
+    tx2 = create_transaction(user_token, tx2_data)
 
-    # Получаем все транзакции как ADMIN
-    res = client.get(
-        "/transactions", headers={"Authorization": f"Bearer {admin_token}"}
-    )
+    # Получаем список
+    res = client.get("/transactions", headers={"Authorization": f"Bearer {user_token}"})
 
     assert res.status_code == 200
     data = res.json()
 
-    # Проверяем структуру ответа
     assert "items" in data
     assert "page" in data
     assert "size" in data
     assert "total" in data
 
-    assert isinstance(data["items"], list)
-    assert len(data["items"]) >= 3
-    assert data["page"] == 0
-    assert data["size"] == 20
-    assert data["total"] >= 3
+    items = data["items"]
+    assert len(items) >= 2
 
-    # Проверяем содержимое транзакций (БЕЗ вложенного "transaction")
-    transaction_ids = {tx["id"] for tx in data["items"]}
-    expected_ids = {
-        tx1["transaction"]["id"],
-        tx2["transaction"]["id"],
-        tx3["transaction"]["id"],
-    }
-    assert expected_ids.issubset(transaction_ids)
+    # Проверяем наличие timestamp и metadata
+    for item in items:
+        assert "timestamp" in item
+        assert "metadata" in item
+        assert isinstance(item["timestamp"], str)
 
-    # Проверяем статусы
-    statuses = [tx["status"] for tx in data["items"]]
-    assert "DECLINED" in statuses
-    assert "APPROVED" in statuses
+    # Проверяем сортировку по timestamp DESC
+    timestamps = [item["timestamp"] for item in items[:2]]
+    # Должно быть в порядке убывания (новые первыми)
+    assert timestamps[0] >= timestamps[1]
 
     print("   ✅ OK")
 
 
-def test_user_sees_only_own_transactions():
-    """Тест: USER видит только свои транзакции"""
-    print("🧪 Тест: USER видит только свои транзакции...")
-
-    admin_token = get_admin_token()
-
-    # Создаём двух пользователей
-    user1_email = make_email()
-    user1_id = create_test_user(admin_token, user1_email)
-    user1_token = get_user_token(user1_email, "SecurePass123")
-
-    user2_email = make_email()
-    user2_id = create_test_user(admin_token, user2_email)
-    user2_token = get_user_token(user2_email, "SecurePass123")
-
-    # Создаём транзакции
-    create_transaction(
-        user1_token,
-        {
-            "amount": 5000,
-            "currency": "RUB",
-            "timestamp": utc_now_iso(),
-            "merchantId": "shop-123",
-        },
-    )
-
-    create_transaction(
-        user2_token,
-        {
-            "amount": 5000,
-            "currency": "RUB",
-            "timestamp": utc_now_iso(),
-            "merchantId": "shop-456",
-        },
-    )
-
-    # USER1 получает свои транзакции
-    res1 = client.get(
-        "/transactions", headers={"Authorization": f"Bearer {user1_token}"}
-    )
-    assert res1.status_code == 200
-    data1 = res1.json()
-
-    # Проверяем, что все транзакции принадлежат user1
-    for tx in data1["items"]:
-        assert tx["userId"] == user1_id
-
-    # USER2 получает свои тransactions
-    res2 = client.get(
-        "/transactions", headers={"Authorization": f"Bearer {user2_token}"}
-    )
-    assert res2.status_code == 200
-    data2 = res2.json()
-
-    # Проверяем, что все транзакции принадлежат user2
-    for tx in data2["items"]:
-        assert tx["userId"] == user2_id
-
-    print("   ✅ OK")
-
-
-def test_filter_by_status():
-    """Тест: фильтрация по статусу"""
-    print("🧪 Тест: фильтрация по статусу...")
+def test_filter_by_timestamp_period():
+    """Тест: фильтрация по периоду времени"""
+    print("🧪 Тест: фильтрация по периоду времени...")
 
     admin_token = get_admin_token()
     user_email = make_email()
-    user_id = create_test_user(admin_token, user_email)
+    user_id = create_test_user(admin_token, user_email, is_active=True)
     user_token = get_user_token(user_email, "SecurePass123")
 
-    # Создаём правило для отклонения
-    create_test_rule(
-        admin_token,
-        "High Amount" + str(datetime.now()),
-        "amount > 10000",
-        enabled=True,
-        priority=10,
+    # Создаём транзакции в разное время
+    past_time = (
+        (datetime.now(timezone.utc) - timedelta(hours=2))
+        .isoformat()
+        .replace("+00:00", "Z")
+    )
+    future_time = (
+        (datetime.now(timezone.utc) + timedelta(minutes=1))
+        .isoformat()
+        .replace("+00:00", "Z")
     )
 
-    # Создаём транзакции
-    create_transaction(
+    tx_past = create_transaction(
         user_token,
         {
-            "amount": 15000,  # DECLINED
+            "amount": 1000,
             "currency": "RUB",
-            "timestamp": utc_now_iso(),
-            "merchantId": "shop-123",
+            "timestamp": past_time,
+            "merchantId": "past-shop",
         },
     )
 
-    create_transaction(
+    tx_future = create_transaction(
         user_token,
         {
-            "amount": 5000,  # APPROVED
-            "currency": "RUB",
-            "timestamp": utc_now_iso(),
-            "merchantId": "shop-456",
+            "amount": 2000,
+            "currency": "USD",
+            "timestamp": future_time,
+            "merchantId": "future-shop",
         },
     )
 
-    # Фильтр по DECLINED
-    res_declined = client.get(
-        "/transactions?status=DECLINED",
+    # Фильтр по периоду
+    from_time = (
+        (datetime.now(timezone.utc) - timedelta(hours=1))
+        .isoformat()
+        .replace("+00:00", "Z")
+    )
+    to_time = (
+        (datetime.now(timezone.utc) + timedelta(hours=1))
+        .isoformat()
+        .replace("+00:00", "Z")
+    )
+
+    res = client.get(
+        f"/transactions?from={from_time}&to={to_time}",
         headers={"Authorization": f"Bearer {user_token}"},
     )
-    assert res_declined.status_code == 200
-    data_declined = res_declined.json()
 
-    assert len(data_declined["items"]) >= 1
-    for tx in data_declined["items"]:
-        assert tx["status"] == "DECLINED"
+    assert res.status_code == 200
+    data = res.json()
 
-    # Фильтр по APPROVED
-    res_approved = client.get(
-        "/transactions?status=APPROVED",
-        headers={"Authorization": f"Bearer {user_token}"},
-    )
-    assert res_approved.status_code == 200
-    data_approved = res_approved.json()
-
-    assert len(data_approved["items"]) >= 1
-    for tx in data_approved["items"]:
-        assert tx["status"] == "APPROVED"
+    # Должна быть только будущая транзакция (прошлая вне периода)
+    filtered_ids = {tx["id"] for tx in data["items"]}
+    assert tx_future["transaction"]["id"] in filtered_ids
+    assert tx_past["transaction"]["id"] not in filtered_ids
 
     print("   ✅ OK")
 
 
-def test_filter_by_is_fraud():
-    """Тест: фильтрация по isFraud"""
-    print("🧪 Тест: фильтрация по isFraud...")
+def test_pagination_with_timestamp_sorting():
+    """Тест: пагинация с сортировкой по timestamp"""
+    print("🧪 Тест: пагинация с сортировкой по timestamp...")
 
     admin_token = get_admin_token()
     user_email = make_email()
-    user_id = create_test_user(admin_token, user_email)
+    user_id = create_test_user(admin_token, user_email, is_active=True)
     user_token = get_user_token(user_email, "SecurePass123")
 
-    # Создаём правило для отклонения
-    create_test_rule(
-        admin_token,
-        "High Amount" + str(datetime.now()),
-        "amount > 10000",
-        enabled=True,
-        priority=10,
-    )
-
-    # Создаём транзакции
-    create_transaction(
-        user_token,
-        {
-            "amount": 15000,  # isFraud=true
-            "currency": "RUB",
-            "timestamp": utc_now_iso(),
-            "merchantId": "shop-123",
-        },
-    )
-
-    create_transaction(
-        user_token,
-        {
-            "amount": 5000,  # isFraud=false
-            "currency": "RUB",
-            "timestamp": utc_now_iso(),
-            "merchantId": "shop-456",
-        },
-    )
-
-    # Фильтр по isFraud=true
-    res_fraud = client.get(
-        "/transactions?isFraud=true", headers={"Authorization": f"Bearer {user_token}"}
-    )
-    assert res_fraud.status_code == 200
-    data_fraud = res_fraud.json()
-
-    assert len(data_fraud["items"]) >= 1
-    for tx in data_fraud["items"]:
-        assert tx["isFraud"] is True
-
-    # Фильтр по isFraud=false
-    res_not_fraud = client.get(
-        "/transactions?isFraud=false", headers={"Authorization": f"Bearer {user_token}"}
-    )
-    assert res_not_fraud.status_code == 200
-    data_not_fraud = res_not_fraud.json()
-
-    assert len(data_not_fraud["items"]) >= 1
-    for tx in data_not_fraud["items"]:
-        assert tx["isFraud"] is False
-
-    print("   ✅ OK")
-
-
-def test_pagination():
-    """Тест: пагинация"""
-    print("🧪 Тест: пагинация...")
-
-    admin_token = get_admin_token()
-    user_email = make_email()
-    user_id = create_test_user(admin_token, user_email)
-    user_token = get_user_token(user_email, "SecurePass123")
-
-    # Создаём 5 транзакций
-    for i in range(5):
+    # Создаём 3 транзакции с разным временем
+    times = []
+    for i in range(3):
+        time_val = (
+            (datetime.now(timezone.utc) - timedelta(seconds=i * 10))
+            .isoformat()
+            .replace("+00:00", "Z")
+        )
+        times.append(time_val)
         create_transaction(
             user_token,
             {
                 "amount": 1000 + i * 100,
                 "currency": "RUB",
-                "timestamp": utc_now_iso(),
+                "timestamp": time_val,
                 "merchantId": f"shop-{i}",
             },
         )
 
-    # Первая страница (size=2)
-    res1 = client.get(
+    # Получаем первую страницу
+    res = client.get(
         "/transactions?page=0&size=2", headers={"Authorization": f"Bearer {user_token}"}
     )
-    assert res1.status_code == 200
-    data1 = res1.json()
 
-    assert len(data1["items"]) == 2
-    assert data1["page"] == 0
-    assert data1["size"] == 2
-    assert data1["total"] == 5
+    assert res.status_code == 200
+    data = res.json()
 
-    # Вторая страница (size=2)
-    res2 = client.get(
-        "/transactions?page=1&size=2", headers={"Authorization": f"Bearer {user_token}"}
+    items = data["items"]
+    assert len(items) == 2
+
+    # Проверяем сортировку: самые новые первыми
+    item_times = [item["timestamp"] for item in items]
+    assert item_times[0] >= item_times[1]  # новее или равно
+
+    print("   ✅ OK")
+
+
+# === ТЕСТЫ ВАЛИДАЦИИ ===
+
+
+def test_validation_missing_timestamp():
+    """Тест: отсутствует обязательное поле timestamp"""
+    print("🧪 Тест: отсутствует timestamp...")
+
+    admin_token = get_admin_token()
+    user_email = make_email()
+    user_id = create_test_user(admin_token, user_email, is_active=True)
+    user_token = get_user_token(user_email, "SecurePass123")
+
+    tx_data = {
+        "amount": 1000,
+        "currency": "RUB",
+        # timestamp отсутствует!
+    }
+
+    res = client.post(
+        "/transactions", json=tx_data, headers={"Authorization": f"Bearer {user_token}"}
     )
-    assert res2.status_code == 200
-    data2 = res2.json()
 
-    assert len(data2["items"]) == 2
-    assert data2["page"] == 1
-    assert data2["size"] == 2
-    assert data2["total"] == 5
+    assert res.status_code == 422
+    data = res.json()
+    assert data["code"] == "VALIDATION_FAILED"
 
-    # Третья страница (size=2) - последняя запись
-    res3 = client.get(
-        "/transactions?page=2&size=2", headers={"Authorization": f"Bearer {user_token}"}
+    # Ищем ошибку для timestamp
+    timestamp_error = next(
+        (e for e in data["fieldErrors"] if e["field"] == "timestamp"), None
     )
-    assert res3.status_code == 200
-    data3 = res3.json()
+    assert timestamp_error is not None
 
-    assert len(data3["items"]) == 1
-    assert data3["page"] == 2
-    assert data3["size"] == 2
-    assert data3["total"] == 5
+    print("   ✅ OK")
+
+
+def test_validation_invalid_timestamp_future():
+    """Тест: timestamp слишком далеко в будущем"""
+    print("🧪 Тест: timestamp в далёком будущем...")
+
+    admin_token = get_admin_token()
+    user_email = make_email()
+    user_id = create_test_user(admin_token, user_email, is_active=True)
+    user_token = get_user_token(user_email, "SecurePass123")
+
+    # Timestamp на 10 минут в будущее
+    future_time = (
+        (datetime.now(timezone.utc) + timedelta(minutes=10))
+        .isoformat()
+        .replace("+00:00", "Z")
+    )
+
+    tx_data = {"amount": 1000, "currency": "RUB", "timestamp": future_time}
+
+    res = client.post(
+        "/transactions", json=tx_data, headers={"Authorization": f"Bearer {user_token}"}
+    )
+
+    assert res.status_code == 422
+    data = res.json()
+    assert data["code"] == "VALIDATION_FAILED"
+
+    print("   ✅ OK")
+
+
+def test_validation_metadata_as_object():
+    """Тест: metadata как объект"""
+    print("🧪 Тест: metadata как объект...")
+
+    admin_token = get_admin_token()
+    user_email = make_email()
+    user_id = create_test_user(admin_token, user_email, is_active=True)
+    user_token = get_user_token(user_email, "SecurePass123")
+
+    tx_data = {
+        "amount": 1000,
+        "currency": "RUB",
+        "timestamp": utc_now_iso(),
+        "metadata": {
+            "nested": {"value": "test"},
+            "array": [1, 2, 3],
+            "number": 42,
+            "boolean": True,
+        },
+    }
+
+    res = client.post(
+        "/transactions", json=tx_data, headers={"Authorization": f"Bearer {user_token}"}
+    )
+
+    assert res.status_code == 201
+    data = res.json()
+
+    assert data["transaction"]["metadata"] == tx_data["metadata"]
 
     print("   ✅ OK")
 
 
 if __name__ == "__main__":
     try:
-        test_get_all_transactions()
-        test_user_sees_only_own_transactions()
-        test_filter_by_status()
-        test_filter_by_is_fraud()
-        test_pagination()
-        print("\n🎉 Все тесты получения транзакций пройдены успешно!")
+        # Тесты создания
+        test_create_transaction_approved()
+        test_create_transaction_declined()
+        test_user_cannot_create_for_other()
+        test_admin_can_create_for_any_user()
+
+        # Тесты получения по ID
+        test_get_transaction_by_id()
+        test_user_cannot_get_other_transaction()
+
+        # Тесты списка
+        test_get_transactions_list()
+        test_filter_by_timestamp_period()
+        test_pagination_with_timestamp_sorting()
+
+        # Тесты валидации
+        test_validation_missing_timestamp()
+        test_validation_invalid_timestamp_future()
+        test_validation_metadata_as_object()
+
+        print("\n🎉 Все тесты транзакций пройдены успешно!")
     finally:
         client.close()

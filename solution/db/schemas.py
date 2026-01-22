@@ -205,12 +205,14 @@ class TransactionCreate(BaseModel):
     userId: Optional[str] = None  # Только для ADMIN
     amount: float = Field(..., ge=0.01, le=999999999.99)
     currency: str = Field(..., min_length=3, max_length=3)
+    timestamp: datetime
     merchantId: Optional[str] = Field(None, max_length=64)
     merchantCategoryCode: Optional[str] = Field(None, min_length=4, max_length=4)
     ipAddress: Optional[str] = Field(None, max_length=64)
     deviceId: Optional[str] = Field(None, max_length=128)
     channel: Optional[str] = None  # "WEB", "MOBILE", "POS", "OTHER"
     location: Optional[Location] = None
+    metadata: Optional[Dict[str, Any]] = None
 
     @field_validator("userId", mode="before")
     @classmethod
@@ -219,16 +221,25 @@ class TransactionCreate(BaseModel):
             return str(v)
         return v
 
-    @validator("currency")
+    @field_validator("currency")
     def currency_must_be_uppercase(cls, v):
         if not v.isupper():
             raise ValueError("Currency must be uppercase")
         return v
 
-    @validator("merchantCategoryCode")
+    @field_validator("merchantCategoryCode")
     def mcc_must_be_digits(cls, v):
         if v and not v.isdigit():
             raise ValueError("MCC must be 4 digits")
+        return v
+
+    @field_validator("timestamp")
+    def timestamp_not_too_far_future(cls, v):
+        from datetime import datetime, timedelta
+
+        now = datetime.now(v.tzinfo)
+        if v > now + timedelta(minutes=5):
+            raise ValueError("Timestamp cannot be more than 5 minutes in the future")
         return v
 
 
@@ -258,12 +269,14 @@ class TransactionResponse(BaseModel):
     status: str  # "APPROVED" or "DECLINED"
     merchantId: Optional[str] = None
     merchantCategoryCode: Optional[str] = None
+    timestamp: datetime
     ipAddress: Optional[str] = None
     deviceId: Optional[str] = None
     channel: Optional[str] = None
     location: Optional[Location] = None
     isFraud: bool
     createdAt: datetime
+    metadata: Optional[Dict[str, Any]] = None
 
 
 # --- Full Transaction Response ---

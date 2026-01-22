@@ -314,11 +314,13 @@ class Database:
         status: str,
         merchant_id: Optional[str],
         merchant_category_code: Optional[str],
+        timestamp: datetime,
         ip_address: Optional[str],
         device_id: Optional[str],
         channel: Optional[str],
         location: Optional[Location],
         is_fraud: bool,
+        metadata: Optional[str],
     ) -> TransactionResponse:
         async with self.async_session() as session:
             stmt = (
@@ -330,6 +332,7 @@ class Database:
                     status=status,
                     merchant_id=merchant_id,
                     merchant_category_code=merchant_category_code,
+                    timestamp=timestamp,
                     ip_address=ip_address,
                     device_id=device_id,
                     channel=channel,
@@ -338,6 +341,9 @@ class Database:
                     location_latitude=location.latitude if location else None,
                     location_longitude=location.longitude if location else None,
                     is_fraud=is_fraud,
+                    metadata_json=(
+                        json.dumps(metadata) if metadata else None
+                    ),  # ← Сохраняем как JSON
                 )
                 .returning(Transaction)
             )
@@ -352,6 +358,7 @@ class Database:
                 status=tx.status,
                 merchantId=tx.merchant_id,
                 merchantCategoryCode=tx.merchant_category_code,
+                timestamp=tx.timestamp,
                 ipAddress=tx.ip_address,
                 deviceId=tx.device_id,
                 channel=tx.channel,
@@ -367,6 +374,9 @@ class Database:
                 ),
                 isFraud=tx.is_fraud,
                 createdAt=tx.created_at,
+                metadata=(
+                    json.loads(tx.metadata_json) if tx.metadata_json else None
+                ),  # ← ИСПРАВЛЕНО!
             )
 
     async def save_rule_results(
@@ -389,9 +399,9 @@ class Database:
     async def get_transaction_with_rules(self, transaction_id: str):
         async with self.async_session() as session:
             # Получаем транзакцию
-            tx_stmt = select(Transaction).where(Transaction.id == transaction_id)
-            tx_result = await session.execute(tx_stmt)
-            tx = tx_result.scalar_one_or_none()
+            stmt = select(Transaction).where(Transaction.id == transaction_id)
+            result = await session.execute(stmt)
+            tx = result.scalar_one_or_none()
             if not tx:
                 return None
 
@@ -414,6 +424,7 @@ class Database:
                 for r in rules
             ]
 
+            # Создаём TransactionResponse (обязательно с timestamp!)
             transaction_response = TransactionResponse(
                 id=str(tx.id),
                 userId=str(tx.user_id),
@@ -422,6 +433,7 @@ class Database:
                 status=tx.status,
                 merchantId=tx.merchant_id,
                 merchantCategoryCode=tx.merchant_category_code,
+                timestamp=tx.timestamp,  # ← Обязательное поле!
                 ipAddress=tx.ip_address,
                 deviceId=tx.device_id,
                 channel=tx.channel,
@@ -436,9 +448,11 @@ class Database:
                     else None
                 ),
                 isFraud=tx.is_fraud,
+                metadata=json.loads(tx.metadata_json) if tx.metadata_json else None,
                 createdAt=tx.created_at,
             )
 
+            # Возвращаем TransactionDecision (не TransactionDecisionResponse!)
             return TransactionDecision(
                 transaction=transaction_response, ruleResults=rule_results
             )
@@ -501,18 +515,18 @@ class Database:
                 count_stmt = count_stmt.where(Transaction.is_fraud == is_fraud)
                 stmt = stmt.where(Transaction.is_fraud == is_fraud)
             if from_time:
-                count_stmt = count_stmt.where(Transaction.created_at >= from_time)
-                stmt = stmt.where(Transaction.created_at >= from_time)
+                count_stmt = count_stmt.where(Transaction.timestamp >= from_time)
+                stmt = stmt.where(Transaction.timestamp >= from_time)
             if to_time:
-                count_stmt = count_stmt.where(Transaction.created_at <= to_time)
-                stmt = stmt.where(Transaction.created_at <= to_time)
+                count_stmt = count_stmt.where(Transaction.timestamp <= to_time)
+                stmt = stmt.where(Transaction.timestamp <= to_time)
 
             # Подсчёт общего количества
             count_result = await session.execute(count_stmt)
             total = count_result.scalar_one()
 
             # Получение транзакций
-            stmt = stmt.order_by(Transaction.created_at.desc())
+            stmt = stmt.order_by(Transaction.timestamp.desc())
             stmt = stmt.offset(page * size).limit(size)
 
             result = await session.execute(stmt)
