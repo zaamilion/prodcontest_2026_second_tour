@@ -48,36 +48,31 @@ async def process_transaction(
     is_fraud = False
 
     # Применяем все правила
+    context = {
+        "transaction": {
+            "amount": transaction_data.amount,
+            "currency": transaction_data.currency,
+            "merchantId": transaction_data.merchantId,
+            "ipAddress": transaction_data.ipAddress,
+            "deviceId": transaction_data.deviceId,
+        },
+        "user": user_profile,
+    }
+    is_fraud = False  # инициализация
+
     for rule in rules:
         try:
-            context = {
-                "transaction": {
-                    "amount": transaction_data.amount,
-                    "currency": transaction_data.currency,
-                    "merchantId": transaction_data.merchantId,
-                    "ipAddress": transaction_data.ipAddress,
-                    "deviceId": transaction_data.deviceId,
-                },
-                "user": user_profile,
-            }
+            matched = DslService.evaluate(rule.dslExpression, context)
 
-            try:
-                matched = DslService.evaluate(rule.dslExpression, context)
-
-                if matched:
-                    # Для сработавших правил
-                    description = f"Правило сработало: {rule.dslExpression} | user.age={context['user']['age']}"
-                else:
-                    # Для несработавших правил
-                    description = f"Правило не сработало: {rule.dslExpression} | user.age={context['user']['age']}"
-
-            except Exception as e:
-                matched = False
-                description = f"Ошибка выполнения правила: {str(e)} | user.age={context['user'].get('age', 'MISSING')}"
+            if matched:
+                is_fraud = True
+                description = f"Правило сработало: {rule.dslExpression} |  {context}"
+            else:
+                description = f"Правило не сработало: {rule.dslExpression} | {context}"
 
         except Exception as e:
             matched = False
-            description = f"Ошибка выполнения правила: {str(e)}"
+            description = f"Ошибка выполнения правила: {str(e)} | {context}"
 
         rule_results.append(
             RuleResult(
@@ -89,6 +84,7 @@ async def process_transaction(
                 description=description,
             )
         )
+
     status = "DECLINED" if is_fraud else "APPROVED"
 
     transaction = await db.create_transaction(
