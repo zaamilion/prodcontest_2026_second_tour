@@ -61,13 +61,19 @@ async def process_transaction(
                 "user": user_profile,
             }
 
-            matched = DslService.evaluate(rule.dslExpression, context)
+            try:
+                matched = DslService.evaluate(rule.dslExpression, context)
 
-            if matched:
-                is_fraud = True
-                description = f"Правило сработало: {rule.dslExpression}"
-            else:
-                description = f"Правило не сработало: {rule.dslExpression}"
+                if matched:
+                    # Для сработавших правил
+                    description = f"Правило сработало: {rule.dslExpression} | user.age={context['user']['age']}"
+                else:
+                    # Для несработавших правил
+                    description = f"Правило не сработало: {rule.dslExpression} | user.age={context['user']['age']}"
+
+            except Exception as e:
+                matched = False
+                description = f"Ошибка выполнения правила: {str(e)} | user.age={context['user'].get('age', 'MISSING')}"
 
         except Exception as e:
             matched = False
