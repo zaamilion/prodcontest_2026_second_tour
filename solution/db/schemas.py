@@ -1,7 +1,7 @@
 # db/schemas.py
 from pydantic import BaseModel, Field, field_validator, ConfigDict, validator
 from uuid import UUID as UUIDType
-from typing import Optional, List, Dict, Any
+from typing import Optional, List, Dict, Any, Union
 from datetime import datetime, timezone, timedelta
 
 from enum import Enum
@@ -278,6 +278,9 @@ class TransactionResponse(BaseModel):
     createdAt: datetime
     metadata: Optional[Dict[str, Any]] = None
 
+    class Config:
+        json_encoders = {datetime: lambda v: v.isoformat().replace("+00:00", "Z")}
+
 
 # --- Full Transaction Response ---
 class TransactionDecision(BaseModel):
@@ -319,3 +322,40 @@ class PaginatedResponse(BaseModel):
     page: int
     size: int
     total: int
+
+
+class BatchTransactionItem(BaseModel):
+    userId: Optional[str] = None
+    amount: float = Field(..., ge=0.01, le=999999999.99)
+    currency: str = Field(..., min_length=3, max_length=3)
+    timestamp: datetime
+    merchantId: Optional[str] = Field(None, max_length=64)
+    merchantCategoryCode: Optional[str] = Field(None, min_length=4, max_length=4)
+    ipAddress: Optional[str] = Field(None, max_length=64)
+    deviceId: Optional[str] = Field(None, max_length=128)
+    channel: Optional[str] = None
+    location: Optional[Location] = None
+    metadata: Optional[dict] = None
+
+
+class BatchTransactionRequest(BaseModel):
+    items: List[BatchTransactionItem] = Field(..., min_length=1, max_length=500)
+
+
+class BatchError(BaseModel):
+    code: str
+    message: str
+
+
+class BatchDecisionItem(BaseModel):
+    index: int
+    decision: TransactionDecision  # ваша существующая модель
+
+
+class BatchErrorItem(BaseModel):
+    index: int
+    error: BatchError
+
+
+class BatchResponse(BaseModel):
+    items: List[Union[BatchDecisionItem, BatchErrorItem]]

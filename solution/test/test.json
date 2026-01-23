@@ -1,0 +1,219 @@
+{
+    "items": [
+        {
+            "index": 0,
+            "decision": {
+                "transaction": {
+                    "id": "37f3e3b0-40cf-4886-be7c-8af855eb78ed",
+                    "userId": "62d28a43-14b4-4760-bc50-0fd8912f98df",
+                    "amount": 5000.0,
+                    "currency": "RUB",
+                    "status": "DECLINED",
+                    "merchantId": null,
+                    "merchantCategoryCode": null,
+                    "timestamp": "2026-01-23T09:16:06.588376+00:00",
+                    "ipAddress": null,
+                    "deviceId": null,
+                    "channel": null,
+                    "location": null,
+                    "isFraud": true,
+                    "createdAt": "2026-01-23T09:16:06.662369+00:00",
+                    "metadata": null
+                },
+                "ruleResults": [
+                    {
+                        "ruleId": "9afdfee1-b7e7-4506-8911-519a28488478",
+                        "ruleName": "Young User2026-01-23 12:10:40.137546",
+                        "priority": 5,
+                        "enabled": true,
+                        "matched": false,
+                        "description": "\u041f\u0440\u0430\u0432\u0438\u043b\u043e \u043d\u0435 \u0441\u0440\u0430\u0431\u043e\u0442\u0430\u043b\u043e: user.age < 21 | {'transaction': {'amount': 5000.0, 'currency': 'RUB', 'merchantId': None, 'ipAddress': None, 'deviceId': None}, 'user': {'age': 95, 'region': 'RU-MOW'}}"
+                    },
+                    {
+                        "ruleId": "2d71107b-3097-4283-acd6-8df8ddbf2fc1",
+                        "ruleName": "High Amount2026-01-22 12:07:49.804564",
+                        "priority": 10,
+                        "enabled": true,
+                        "matched": false,
+                        "description": "\u041f\u0440\u0430\u0432\u0438\u043b\u043e \u043d\u0435 \u0441\u0440\u0430\u0431\u043e\u0442\u0430\u043b\u043e: amount > 10000 | {'transaction': {'amount': 5000.0, 'currency': 'RUB', 'merchantId': None, 'ipAddress': None, 'deviceId': None}, 'user': {'age': 95, 'region': 'RU-MOW'}}"
+                    },
+                    {
+                        "ruleId": "31e25022-fb2a-4c41-a7c0-a05474fd593d",
+                        "ruleName": "High Amount2026-01-22 12:07:53.911409",
+                        "priority": 10,
+                        "enabled": true,
+                        "matched": false,
+                        "description": "\u041f\u0440\u0430\u0432\u0438\u043b\u043e \u043d\u0435 \u0441\u0440\u0430\u0431\u043e\u0442\u0430\u043b\u043e: amount > 10000 | {'transaction': {'amount': 5000.0, 'currency': 'RUB', 'merchantId': None, 'ipAddress': None, 'deviceId': None}, 'user': {'age': 95, 'region': 'RU-MOW'}}"
+                    },
+                    {
+                        "ruleId": "8b94d30e-38c1-4d2c-ae74-9825c55adb92",
+                        "ruleName": "High Amount2026-01-22 11:59:39.746298",
+                        "priority": 10,
+                        "enabled": true,
+                        "matched": false,
+                        "description": "\u041f\u0440\u0430\u0432\u0438\u043b\u043e \u043d\u0435 \u0441\u0440\u0430\u0431\u043e\u0442\u0430\u043b\u043e: amount > 10000 | {'transaction': {'amount': 5000.0, 'currency': 'RUB', 'merchantId': None, 'ipAddress': None, 'deviceId': None}, 'user': {'age': 95, 'region': 'RU-MOW'}}"
+                    },
+                    {
+                        "ruleId": "96036ddc-d161-441f-b445-2c42526e47f8",
+                        "ruleName": "High Amount",
+                        "priority": 10,
+                        "enabled": true,
+                        "matched": false,
+                        "description": "\u041f\u0440\u0430\u0432\u0438\u043b\u043e \u043d\u0435 \u0441\u0440\u0430\u0431\u043e\u0442\u0430\u043b\u043e: amount > 10000 | {'transaction': {'amount': 5000.0, 'currency': 'RUB', 'merchantId': None, 'ipAddress': None, 'deviceId': None}, 'user': {'age': 95, 'region': 'RU-MOW'}}"
+                    },
+                    {
+                        "ruleId": "b08a6d5a-85ac-4c98-a2b3-ddca09084363",
+                        "ruleName": "Young User Check2026-01-22 12:20:19.585392",
+                        "priority": 10,
+                        "enabled": true,
+                        "matched": false,
+                        "description": "\u041f\u0440\u0430\u0432\u0438\u043b\u043e \u043d\u0435 \u0441\u0440\u0430\u0431\u043e\u0442\u0430\u043b\u043e: user.age < 21 | {'transaction': {'amount': 5000.0, 'currency': 'RUB', 'merchantId': None, 'ipAddress': None, 'deviceId': None}, 'user': {'age': 95, 'region': 'RU-MOW'}}"
+                    },
+                    {
+                        "ruleId": "c957bd45-ac90-4854-8013-173741786c50",
+                        "ruleName": "Young User Check",
+                        "priority": 10,
+                        "enabled": true,
+                        "matched": false,
+                        "description": "\u041f\u0440\u0430\u0432\u0438\u043b\u043e \u043d\u0435 \u0441\u0440\u0430\u0431\u043e\u0442\u0430\u043b\u043e: user.age < 21 | {'transaction': {'amount': 5000.0, 'currency': 'RUB', 'merchantId': None, 'ipAddress': None, 'deviceId': None}, 'user': {'age': 95, 'region': 'RU-MOW'}}"
+                    },
+                    {
+                        "ruleId": "ccfbcf01-f5a0-4923-afec-07e058f62433",
+                        "ruleName": "High Amount2026-01-23 12:10:39.987463",
+                        "priority": 10,
+                        "enabled": true,
+                        "matched": false,
+                        "description": "\u041f\u0440\u0430\u0432\u0438\u043b\u043e \u043d\u0435 \u0441\u0440\u0430\u0431\u043e\u0442\u0430\u043b\u043e: amount > 10000 | {'transaction': {'amount': 5000.0, 'currency': 'RUB', 'merchantId': None, 'ipAddress': None, 'deviceId': None}, 'user': {'age': 95, 'region': 'RU-MOW'}}"
+                    },
+                    {
+                        "ruleId": "ea51c334-210a-49e0-8632-e9affbaea7ac",
+                        "ruleName": "Old humans risk",
+                        "priority": 10,
+                        "enabled": true,
+                        "matched": true,
+                        "description": "\u041f\u0440\u0430\u0432\u0438\u043b\u043e \u0441\u0440\u0430\u0431\u043e\u0442\u0430\u043b\u043e: user.age > 90 |  {'transaction': {'amount': 5000.0, 'currency': 'RUB', 'merchantId': None, 'ipAddress': None, 'deviceId': None}, 'user': {'age': 95, 'region': 'RU-MOW'}}"
+                    },
+                    {
+                        "ruleId": "e085a915-574e-45ab-8381-f5dbbc5a79d9",
+                        "ruleName": "Currency Check2026-01-23 12:10:40.070785",
+                        "priority": 20,
+                        "enabled": true,
+                        "matched": false,
+                        "description": "\u041f\u0440\u0430\u0432\u0438\u043b\u043e \u043d\u0435 \u0441\u0440\u0430\u0431\u043e\u0442\u0430\u043b\u043e: currency = 'USD' | {'transaction': {'amount': 5000.0, 'currency': 'RUB', 'merchantId': None, 'ipAddress': None, 'deviceId': None}, 'user': {'age': 95, 'region': 'RU-MOW'}}"
+                    }
+                ]
+            }
+        },
+        {
+            "index": 1,
+            "error": {
+                "code": "INTERNAL_ERROR",
+                "message": "(sqlalchemy.dialects.postgresql.asyncpg.Error) <class 'asyncpg.exceptions.DataError'>: invalid input for query argument $1: 'invalid-uuid-here-123456789' (invalid UUID 'invalid-uuid-here-123456789': length must be between 32..36 characters, got 27)\n[SQL: SELECT users.id, users.email, users.password, users.\"fullName\", users.age, users.region, users.gender, users.\"maritalStatus\", users.\"isActive\", users.\"createdAt\", users.\"updatedAt\", users.role \nFROM users \nWHERE users.id = $1::UUID]\n[parameters: ('invalid-uuid-here-123456789',)]\n(Background on this error at: https://sqlalche.me/e/20/dbapi)"
+            }
+        },
+        {
+            "index": 2,
+            "decision": {
+                "transaction": {
+                    "id": "46102428-fde6-46cd-b729-482d3bbd6451",
+                    "userId": "62d28a43-14b4-4760-bc50-0fd8912f98df",
+                    "amount": 15000.0,
+                    "currency": "RUB",
+                    "status": "DECLINED",
+                    "merchantId": null,
+                    "merchantCategoryCode": null,
+                    "timestamp": "2026-01-23T09:16:06.588376+00:00",
+                    "ipAddress": null,
+                    "deviceId": null,
+                    "channel": null,
+                    "location": null,
+                    "isFraud": true,
+                    "createdAt": "2026-01-23T09:16:06.702552+00:00",
+                    "metadata": null
+                },
+                "ruleResults": [
+                    {
+                        "ruleId": "9afdfee1-b7e7-4506-8911-519a28488478",
+                        "ruleName": "Young User2026-01-23 12:10:40.137546",
+                        "priority": 5,
+                        "enabled": true,
+                        "matched": false,
+                        "description": "\u041f\u0440\u0430\u0432\u0438\u043b\u043e \u043d\u0435 \u0441\u0440\u0430\u0431\u043e\u0442\u0430\u043b\u043e: user.age < 21 | {'transaction': {'amount': 15000.0, 'currency': 'RUB', 'merchantId': None, 'ipAddress': None, 'deviceId': None}, 'user': {'age': 95, 'region': 'RU-MOW'}}"
+                    },
+                    {
+                        "ruleId": "2d71107b-3097-4283-acd6-8df8ddbf2fc1",
+                        "ruleName": "High Amount2026-01-22 12:07:49.804564",
+                        "priority": 10,
+                        "enabled": true,
+                        "matched": true,
+                        "description": "\u041f\u0440\u0430\u0432\u0438\u043b\u043e \u0441\u0440\u0430\u0431\u043e\u0442\u0430\u043b\u043e: amount > 10000 |  {'transaction': {'amount': 15000.0, 'currency': 'RUB', 'merchantId': None, 'ipAddress': None, 'deviceId': None}, 'user': {'age': 95, 'region': 'RU-MOW'}}"
+                    },
+                    {
+                        "ruleId": "31e25022-fb2a-4c41-a7c0-a05474fd593d",
+                        "ruleName": "High Amount2026-01-22 12:07:53.911409",
+                        "priority": 10,
+                        "enabled": true,
+                        "matched": true,
+                        "description": "\u041f\u0440\u0430\u0432\u0438\u043b\u043e \u0441\u0440\u0430\u0431\u043e\u0442\u0430\u043b\u043e: amount > 10000 |  {'transaction': {'amount': 15000.0, 'currency': 'RUB', 'merchantId': None, 'ipAddress': None, 'deviceId': None}, 'user': {'age': 95, 'region': 'RU-MOW'}}"
+                    },
+                    {
+                        "ruleId": "8b94d30e-38c1-4d2c-ae74-9825c55adb92",
+                        "ruleName": "High Amount2026-01-22 11:59:39.746298",
+                        "priority": 10,
+                        "enabled": true,
+                        "matched": true,
+                        "description": "\u041f\u0440\u0430\u0432\u0438\u043b\u043e \u0441\u0440\u0430\u0431\u043e\u0442\u0430\u043b\u043e: amount > 10000 |  {'transaction': {'amount': 15000.0, 'currency': 'RUB', 'merchantId': None, 'ipAddress': None, 'deviceId': None}, 'user': {'age': 95, 'region': 'RU-MOW'}}"
+                    },
+                    {
+                        "ruleId": "96036ddc-d161-441f-b445-2c42526e47f8",
+                        "ruleName": "High Amount",
+                        "priority": 10,
+                        "enabled": true,
+                        "matched": true,
+                        "description": "\u041f\u0440\u0430\u0432\u0438\u043b\u043e \u0441\u0440\u0430\u0431\u043e\u0442\u0430\u043b\u043e: amount > 10000 |  {'transaction': {'amount': 15000.0, 'currency': 'RUB', 'merchantId': None, 'ipAddress': None, 'deviceId': None}, 'user': {'age': 95, 'region': 'RU-MOW'}}"
+                    },
+                    {
+                        "ruleId": "b08a6d5a-85ac-4c98-a2b3-ddca09084363",
+                        "ruleName": "Young User Check2026-01-22 12:20:19.585392",
+                        "priority": 10,
+                        "enabled": true,
+                        "matched": false,
+                        "description": "\u041f\u0440\u0430\u0432\u0438\u043b\u043e \u043d\u0435 \u0441\u0440\u0430\u0431\u043e\u0442\u0430\u043b\u043e: user.age < 21 | {'transaction': {'amount': 15000.0, 'currency': 'RUB', 'merchantId': None, 'ipAddress': None, 'deviceId': None}, 'user': {'age': 95, 'region': 'RU-MOW'}}"
+                    },
+                    {
+                        "ruleId": "c957bd45-ac90-4854-8013-173741786c50",
+                        "ruleName": "Young User Check",
+                        "priority": 10,
+                        "enabled": true,
+                        "matched": false,
+                        "description": "\u041f\u0440\u0430\u0432\u0438\u043b\u043e \u043d\u0435 \u0441\u0440\u0430\u0431\u043e\u0442\u0430\u043b\u043e: user.age < 21 | {'transaction': {'amount': 15000.0, 'currency': 'RUB', 'merchantId': None, 'ipAddress': None, 'deviceId': None}, 'user': {'age': 95, 'region': 'RU-MOW'}}"
+                    },
+                    {
+                        "ruleId": "ccfbcf01-f5a0-4923-afec-07e058f62433",
+                        "ruleName": "High Amount2026-01-23 12:10:39.987463",
+                        "priority": 10,
+                        "enabled": true,
+                        "matched": true,
+                        "description": "\u041f\u0440\u0430\u0432\u0438\u043b\u043e \u0441\u0440\u0430\u0431\u043e\u0442\u0430\u043b\u043e: amount > 10000 |  {'transaction': {'amount': 15000.0, 'currency': 'RUB', 'merchantId': None, 'ipAddress': None, 'deviceId': None}, 'user': {'age': 95, 'region': 'RU-MOW'}}"
+                    },
+                    {
+                        "ruleId": "ea51c334-210a-49e0-8632-e9affbaea7ac",
+                        "ruleName": "Old humans risk",
+                        "priority": 10,
+                        "enabled": true,
+                        "matched": true,
+                        "description": "\u041f\u0440\u0430\u0432\u0438\u043b\u043e \u0441\u0440\u0430\u0431\u043e\u0442\u0430\u043b\u043e: user.age > 90 |  {'transaction': {'amount': 15000.0, 'currency': 'RUB', 'merchantId': None, 'ipAddress': None, 'deviceId': None}, 'user': {'age': 95, 'region': 'RU-MOW'}}"
+                    },
+                    {
+                        "ruleId": "e085a915-574e-45ab-8381-f5dbbc5a79d9",
+                        "ruleName": "Currency Check2026-01-23 12:10:40.070785",
+                        "priority": 20,
+                        "enabled": true,
+                        "matched": false,
+                        "description": "\u041f\u0440\u0430\u0432\u0438\u043b\u043e \u043d\u0435 \u0441\u0440\u0430\u0431\u043e\u0442\u0430\u043b\u043e: currency = 'USD' | {'transaction': {'amount': 15000.0, 'currency': 'RUB', 'merchantId': None, 'ipAddress': None, 'deviceId': None}, 'user': {'age': 95, 'region': 'RU-MOW'}}"
+                    }
+                ]
+            }
+        }
+    ]
+}

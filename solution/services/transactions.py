@@ -14,7 +14,6 @@ async def process_transaction(
     current_user_role: str,
     user_profile: Dict[str, Any],
 ) -> TransactionDecision:
-    print(current_user_id, current_user_role, transaction_data.userId)
     if current_user_role == "ADMIN":
         if not transaction_data.userId:
             raise HTTPException(422, detail="VALIDATION_FAILED")
@@ -35,7 +34,6 @@ async def process_transaction(
                 "details": {"userId": target_user_id},
             },
         )
-    print(user.isActive)
     if not user.isActive:
         raise HTTPException(403, detail="FORBIDDEN")
 

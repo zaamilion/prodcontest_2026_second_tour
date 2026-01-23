@@ -98,7 +98,6 @@ async def update_user_by_id(
 async def delete_user(
     request: Request, user_id: UUID, current_user=Depends(auth_client.get_current_user)
 ):
-    print(current_user.dict())
     await require_admin(current_user.role)
     deactivated_user = await db.deactivate_user(user_id)
     if deactivated_user is None:
