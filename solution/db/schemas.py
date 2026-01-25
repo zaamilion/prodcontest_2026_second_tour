@@ -200,16 +200,16 @@ class Location(BaseModel):
         return v
 
     @field_validator("longitude", mode="before")
-    def validate_latitude(cls, v):
+    def validate_longitude(cls, v):
         if v is not None:
             if v < -180 or v > 180:
-                raise ValueError(f"Longitude must be between -90 and 90, got {v}")
+                raise ValueError(f"Longitude must be between -180 and 180, got {v}")
         return v
 
-    @model_validator(mode="after")
+    @model_validator(mode="before")
     def validate_coordinates(self):
-        latitude = self.latitude
-        longitude = self.longitude
+        latitude = self.get("latitude")
+        longitude = self.get("longitude")
 
         if (latitude is not None and longitude is None) or (
             latitude is None and longitude is not None
