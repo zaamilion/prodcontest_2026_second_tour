@@ -885,9 +885,7 @@ class Database:
                 "lastSeenAt": last_seen_at,
             }
 
-    async def update_user_last_seen(
-        self, user_id: str, time=datetime.now(timezone.utc)
-    ):
+    async def update_user_last_seen(self, user_id: str):
         """Обновляет или создаёт запись активности пользователя"""
         async with self.async_session() as session:
             now = datetime.now(timezone.utc)
