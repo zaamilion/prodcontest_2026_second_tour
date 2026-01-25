@@ -1,6 +1,6 @@
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy import select, insert, update, func, distinct
+from sqlalchemy import select, insert, update, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.sql import case, text, distinct
 from configs.settings import settings
@@ -772,6 +772,7 @@ class Database:
 
             return stats_items
 
+<<<<<<< HEAD
     async def get_merchants_risk_stats(
         self, from_time: datetime, to_time: datetime, mcc: str = None, top: int = 50
     ):
@@ -905,5 +906,7 @@ class Database:
 
             await session.commit()
 
+=======
+>>>>>>> parent of 8a33c2e (maybe zaydet)
 
 db = Database()

@@ -416,26 +416,3 @@ class RuleMatchStats(BaseModel):
 
 class RulesMatchStatsResponse(BaseModel):
     items: List[RuleMatchStats]
-
-
-class MerchantRiskStats(BaseModel):
-    merchantId: str
-    merchantCategoryCode: Optional[str] = None
-    txCount: int
-    gmv: float
-    declineRate: float
-
-
-class MerchantsRiskResponse(BaseModel):
-    items: List[MerchantRiskStats]
-
-
-class UserRiskProfile(BaseModel):
-    userId: str
-    txCount_24h: int
-    gmv_24h: float
-    distinctDevices_24h: int
-    distinctIps_24h: int
-    distinctCities_24h: int
-    declineRate_30d: float
-    lastSeenAt: Optional[datetime] = None
