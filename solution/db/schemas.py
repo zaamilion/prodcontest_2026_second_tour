@@ -172,7 +172,6 @@ class AntiFraudRuleUpdate(AntiFraudRuleCreate):
     pass  # PUT требует все поля
 
 
-# schemas.py
 class Location(BaseModel):
     country: str = Field(None, min_length=2, max_length=2)
     city: Optional[str] = Field(None, max_length=128)

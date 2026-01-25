@@ -22,7 +22,15 @@ async def process_transaction(
         if transaction_data.userId and transaction_data.userId != current_user_id:
             raise HTTPException(403, detail="FORBIDDEN")
         target_user_id = current_user_id
-
+    if (
+        transaction_data.location
+        and (
+            int(transaction_data.location.longitude is None)
+            + int(transaction_data.location.longitude is None)
+        )
+        == 1
+    ):
+        raise HTTPException(403, detail="FORBIDDEN")
     user = await db.get_user_by_id(target_user_id)
 
     if not user:

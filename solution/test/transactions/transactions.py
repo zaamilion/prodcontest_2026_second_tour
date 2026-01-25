@@ -331,8 +331,8 @@ def run_tests():
     assert res.status_code == 200
     transactions = res.json()
     assert len(transactions) >= 2
-    for tx in transactions:
-        assert tx["transaction"]["userId"] == user1_id
+    for tx in transactions["items"]:
+        assert tx["userId"] == user1_id
 
     # D2: ADMIN получает список с фильтрацией по userId → 200
     res = client.get(
@@ -342,8 +342,8 @@ def run_tests():
     assert res.status_code == 200
     transactions = res.json()
     assert len(transactions) >= 2
-    for tx in transactions:
-        assert tx["transaction"]["userId"] == user1_id
+    for tx in transactions["items"]:
+        assert tx["userId"] == user1_id
 
     # D3: Фильтрация по статусу DECLINED
     res = client.get(
@@ -353,8 +353,8 @@ def run_tests():
     assert res.status_code == 200
     transactions = res.json()
     assert len(transactions) >= 1
-    for tx in transactions:
-        assert tx["transaction"]["status"] == "DECLINED"
+    for tx in transactions["items"]:
+        assert tx["status"] == "DECLINED"
 
     # D4: Фильтрация по isFraud=true
     res = client.get(
@@ -363,8 +363,8 @@ def run_tests():
     assert res.status_code == 200
     transactions = res.json()
     assert len(transactions) >= 1
-    for tx in transactions:
-        assert tx["transaction"]["isFraud"] is True
+    for tx in transactions["items"]:
+        assert tx["isFraud"] is True
 
     # D5: Фильтрация по периоду
     past_time = (
@@ -393,7 +393,7 @@ def run_tests():
     )
     assert res.status_code == 200
     transactions = res.json()
-    assert len(transactions) == 1
+    assert len(transactions["items"]) == 1
 
     print("\n🎉 Все тесты пройдены успешно!")
 
