@@ -63,14 +63,13 @@ async def process_transaction(
 
             if matched:
                 is_fraud = True
-                description = f"Правило сработало: {rule.dslExpression} |  {context}"
+                description = f"Правило сработало: {rule.dslExpression}"
             else:
-                description = f"Правило не сработало: {rule.dslExpression} | {context}"
+                description = f"Правило не сработало: {rule.dslExpression}"
 
         except Exception as e:
             matched = False
-            description = f"Ошибка выполнения правила: {str(e)} | {context}"
-
+            description = f"Ошибка выполнения правила: {str(e)}"
         rule_results.append(
             RuleResult(
                 ruleId=str(rule.id),
