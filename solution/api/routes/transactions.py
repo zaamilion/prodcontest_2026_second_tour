@@ -28,7 +28,7 @@ async def create_transaction(
     current_user=Depends(auth_client.get_current_user),
 ):
     user_profile = await db.get_user_profile_for_dsl(current_user.id)
-    await db.update_user_last_seen(transaction.timestamp)
+    await db.update_user_last_seen(current_user.id)
     result = await process_transaction(
         transaction_data=transaction,
         current_user_id=current_user.id,
