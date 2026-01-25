@@ -5,29 +5,19 @@ from db.schemas import ValidationErrorResponse, FieldError
 from db.database import db
 from services.auth import auth_client
 from configs.settings import settings
-from api.routes import authentification, ping, users, fraud_rules, transactions
+from api.routes import authentification, ping, users, fraud_rules, transactions, stats
 from datetime import timezone, datetime
 import uuid
 from utils import utils
 
-app = FastAPI(
-    title="Anti-fraud Service API",
-    openapi_prefix="/api/v1",
-    openapi_tags=[
-        {"name": "Auth", "description": "Регистрация и авторизация"},
-        {"name": "Users", "description": "Управление пользователями и профилями"},
-        {
-            "name": "Transactions",
-            "description": "Транзакции (покупки), запуск антифрода",
-        },
-    ],
-)
+app = FastAPI(title="Anti-fraud Service API", openapi_prefix="/api/v1")
 
 app.include_router(authentification.router)
 app.include_router(ping.router)
 app.include_router(users.router)
 app.include_router(fraud_rules.router)
 app.include_router(transactions.router)
+app.include_router(stats.router)
 
 
 @app.on_event("startup")

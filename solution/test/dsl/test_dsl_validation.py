@@ -1,4 +1,4 @@
-from dsl import DslService
+from test.dsl.dsl import DslService
 import sys
 
 sys.stdout = open("out.txt", "w", encoding="utf-8")

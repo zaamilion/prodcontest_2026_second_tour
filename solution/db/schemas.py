@@ -359,3 +359,48 @@ class BatchErrorItem(BaseModel):
 
 class BatchResponse(BaseModel):
     items: List[Union[BatchDecisionItem, BatchErrorItem]]
+
+
+class TopRiskMerchant(BaseModel):
+    merchantId: str
+    merchantCategoryCode: Optional[str] = None
+    txCount: int
+    gmv: float
+    declineRate: float
+
+
+class StatsOverviewResponse(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    from_: datetime = Field(..., alias="from")
+    to: datetime
+    volume: int
+    gmv: float
+    approvalRate: float
+    declineRate: float
+    topRiskMerchants: List[TopRiskMerchant]
+
+
+class TimeSeriesPoint(BaseModel):
+    bucketStart: datetime
+    txCount: int
+    gmv: float
+    approvalRate: float
+    declineRate: float
+
+
+class TimeSeriesResponse(BaseModel):
+    points: List[TimeSeriesPoint]
+
+
+class RuleMatchStats(BaseModel):
+    ruleId: str
+    ruleName: str
+    matches: int
+    uniqueUsers: int
+    uniqueMerchants: Optional[int] = None
+    shareOfDeclines: float
+
+
+class RulesMatchStatsResponse(BaseModel):
+    items: List[RuleMatchStats]

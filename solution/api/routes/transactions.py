@@ -56,7 +56,6 @@ async def get_transaction(
             },
         )
 
-    # Проверка прав доступа
     if (
         current_user.role != "ADMIN"
         and transaction.transaction.userId != current_user.id
