@@ -99,6 +99,6 @@ async def process_transaction(
 
     await db.save_rule_results(transaction.id, rule_results)
 
-    await db.update_user_last_seen(target_user_id)
+    await db.update_user_last_seen(target_user_id, transaction_data.timestamp)
 
     return TransactionDecision(transaction=transaction, ruleResults=rule_results)
