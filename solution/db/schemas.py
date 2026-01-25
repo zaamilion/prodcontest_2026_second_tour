@@ -5,7 +5,7 @@ from pydantic import (
     field_validator,
     ConfigDict,
     validator,
-    root_validator,
+    model_validator,
 )
 from uuid import UUID as UUIDType
 from typing import Optional, List, Dict, Any, Union
@@ -198,10 +198,10 @@ class Location(BaseModel):
                 raise ValueError(f"Latitude must be between -90 and 90, got {v}")
         return v
 
-    @root_validator
-    def validate_coordinates(cls, values):
-        latitude = values.get("latitude")
-        longitude = values.get("longitude")
+    @model_validator(mode="after")
+    def validate_coordinates(self):
+        latitude = self.latitude
+        longitude = self.longitude
 
         if (latitude is not None and longitude is None) or (
             latitude is None and longitude is not None
@@ -215,7 +215,7 @@ class Location(BaseModel):
             if longitude < -180 or longitude > 180:
                 raise ValueError("Longitude must be between -180 and 180")
 
-        return values
+        return self
 
 
 # --- Transaction Create ---
