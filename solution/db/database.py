@@ -1,7 +1,7 @@
 # db/database.py
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy import select, insert, update, func
+from sqlalchemy import select, insert, update, func, distinct
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.sql import case, text, distinct
 from configs.settings import settings
@@ -807,6 +807,117 @@ class Database:
                 )
 
             return stats_items
+
+    async def get_merchants_risk_stats(
+        self, from_time: datetime, to_time: datetime, mcc: str = None, top: int = 50
+    ):
+        async with self.async_session() as session:
+            query = (
+                select(
+                    Transaction.merchant_id,
+                    Transaction.merchant_category_code,
+                    func.count(Transaction.id).label("tx_count"),
+                    func.sum(Transaction.amount).label("gmv"),
+                    func.sum(
+                        case((Transaction.status == "DECLINED", 1), else_=0)
+                    ).label("declined_count"),
+                )
+                .where(
+                    Transaction.timestamp >= from_time,
+                    Transaction.timestamp < to_time,
+                    Transaction.merchant_id.isnot(None),
+                )
+                .group_by(Transaction.merchant_id, Transaction.merchant_category_code)
+                .order_by(
+                    (
+                        func.sum(case((Transaction.status == "DECLINED", 1), else_=0))
+                        / func.count(Transaction.id)
+                    ).desc()
+                )
+                .limit(top)
+            )
+
+            if mcc:
+                query = query.where(Transaction.merchant_category_code == mcc)
+
+            result = await session.execute(query)
+            rows = result.fetchall()
+
+            stats = []
+            for row in rows:
+                tx_count = row.tx_count
+                declined_count = row.declined_count or 0
+                decline_rate = (
+                    round(declined_count / tx_count, 2) if tx_count > 0 else 0.0
+                )
+
+                stats.append(
+                    {
+                        "merchantId": row.merchant_id,
+                        "merchantCategoryCode": row.merchant_category_code,
+                        "txCount": tx_count,
+                        "gmv": float(row.gmv) if row.gmv else 0.0,
+                        "declineRate": decline_rate,
+                    }
+                )
+
+            return stats
+
+    async def get_user_risk_profile(self, user_id: str):
+        async with self.async_session() as session:
+            now = datetime.now(timezone.utc)
+            past_24h = now - timedelta(hours=24)
+            past_30d = now - timedelta(days=30)
+
+            # Метрики за 24 часа
+            metrics_24h = select(
+                func.count(Transaction.id).label("tx_count"),
+                func.sum(Transaction.amount).label("gmv"),
+                func.count(distinct(Transaction.device_id)).label("distinct_devices"),
+                func.count(distinct(Transaction.ip_address)).label("distinct_ips"),
+                func.count(distinct(Transaction.location_city)).label(
+                    "distinct_cities"
+                ),
+                func.max(Transaction.timestamp).label("last_seen"),
+            ).where(Transaction.user_id == user_id, Transaction.timestamp >= past_24h)
+
+            result_24h = await session.execute(metrics_24h)
+            row_24h = result_24h.fetchone()
+
+            tx_count_24h = row_24h.tx_count or 0
+            gmv_24h = float(row_24h.gmv) if row_24h.gmv else 0.0
+            distinct_devices_24h = row_24h.distinct_devices or 0
+            distinct_ips_24h = row_24h.distinct_ips or 0
+            distinct_cities_24h = row_24h.distinct_cities or 0
+            last_seen_at = row_24h.last_seen
+
+            # Decline rate за 30 дней
+            decline_30d = select(
+                func.count(Transaction.id).label("total_tx"),
+                func.sum(case((Transaction.status == "DECLINED", 1), else_=0)).label(
+                    "declined_tx"
+                ),
+            ).where(Transaction.user_id == user_id, Transaction.timestamp >= past_30d)
+
+            result_30d = await session.execute(decline_30d)
+            row_30d = result_30d.fetchone()
+
+            total_30d = row_30d.total_tx or 0
+            declined_30d = row_30d.declined_tx or 0
+            decline_rate_30d = (
+                round(declined_30d / total_30d, 2) if total_30d > 0 else 0.0
+            )
+
+            return {
+                "userId": user_id,
+                "txCount_24h": tx_count_24h,
+                "gmv_24h": gmv_24h,
+                "distinctDevices_24h": distinct_devices_24h,
+                "distinctIps_24h": distinct_ips_24h,
+                "distinctCities_24h": distinct_cities_24h,
+                "declineRate_30d": decline_rate_30d,
+                "lastSeenAt": last_seen_at,
+            }
 
 
 db = Database()

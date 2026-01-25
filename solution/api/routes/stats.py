@@ -4,10 +4,13 @@ from db.schemas import (
     StatsOverviewResponse,
     TimeSeriesResponse,
     RulesMatchStatsResponse,
+    MerchantsRiskResponse,
+    UserRiskProfile,
 )
 from db.database import db
 from utils.auth_utils import get_current_user_if_admin
 from typing import Optional, Literal
+
 
 router = APIRouter(prefix="/stats")
 
@@ -106,3 +109,44 @@ async def get_rules_match_stats(
     stats = await db.get_rules_match_stats(from_, to, top)
 
     return RulesMatchStatsResponse(items=stats)
+
+
+@router.get("/merchants/risk", response_model=MerchantsRiskResponse)
+async def get_merchants_risk_stats(
+    from_: Optional[datetime] = Query(None, alias="from"),
+    to: Optional[datetime] = Query(None),
+    merchantCategoryCode: Optional[str] = Query(None, min_length=4, max_length=4),
+    top: int = Query(50, ge=1, le=200),
+    current_user=Depends(get_current_user_if_admin),
+):
+    now = datetime.now(timezone.utc)
+    if from_ is None and to is None:
+        to = now
+        from_ = now - timedelta(days=30)
+    elif from_ is None or to is None:
+        raise HTTPException(
+            status_code=422, detail="Both 'from' and 'to' must be provided"
+        )
+
+    # Валидация периода
+    if from_ >= to:
+        raise HTTPException(status_code=422, detail="'from' must be less than 'to'")
+    if (to - from_) > timedelta(days=90):
+        raise HTTPException(status_code=422, detail="Period cannot exceed 90 days")
+
+    stats = await db.get_merchants_risk_stats(from_, to, merchantCategoryCode, top)
+    return MerchantsRiskResponse(items=stats)
+
+
+@router.get("/users/{id}/risk-profile", response_model=UserRiskProfile)
+async def get_user_risk_profile(
+    id: str,
+    current_user=Depends(get_current_user_if_admin),
+):
+    # Проверка существования пользователя
+    user = await db.get_user_by_id(id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    profile = await db.get_user_risk_profile(id)
+    return UserRiskProfile(**profile)
