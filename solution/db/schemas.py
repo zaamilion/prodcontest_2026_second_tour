@@ -202,7 +202,7 @@ class Location(BaseModel):
     @field_validator("longitude", mode="before")
     def validate_latitude(cls, v):
         if v is not None:
-            if v < -90 or v > 90:
+            if v < -180 or v > 180:
                 raise ValueError(f"Longitude must be between -90 and 90, got {v}")
         return v
 
