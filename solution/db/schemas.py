@@ -185,21 +185,21 @@ class Location(BaseModel):
     latitude: Optional[float] = None
     longitude: Optional[float] = None
 
-    @field_validator(field="country", mode="before")
+    @field_validator("country", mode="before")
     def country_must_be_uppercase(cls, v):
         if v:
             if not v.isupper():
                 raise ValueError("Country must be uppercase")
         return v
 
-    @field_validator(filed="latitude", mode="before")
+    @field_validator("latitude", mode="before")
     def validate_latitude(cls, v):
         if v is not None:
             if v < -90 or v > 90:
                 raise ValueError(f"Latitude must be between -90 and 90, got {v}")
         return v
 
-    @field_validator(filed="longitude", mode="before")
+    @field_validator("longitude", mode="before")
     def validate_latitude(cls, v):
         if v is not None:
             if v < -90 or v > 90:
