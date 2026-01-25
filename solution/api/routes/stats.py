@@ -4,11 +4,13 @@ from db.schemas import (
     StatsOverviewResponse,
     TimeSeriesResponse,
     RulesMatchStatsResponse,
-    TopRiskMerchant,
+    MerchantsRiskResponse,
+    UserRiskProfile,
 )
 from db.database import db
 from utils.auth_utils import get_current_user_if_admin
 from typing import Optional, Literal
+
 
 router = APIRouter(prefix="/stats")
 
