@@ -36,7 +36,6 @@ async def process_transaction(
     if not user.isActive:
         raise HTTPException(403, detail="FORBIDDEN")
 
-    # Загружаем активные правила
     rules = await db.get_active_anti_fraud_rules()
 
     rules.sort(key=lambda r: (r.priority, r.id))
@@ -44,7 +43,6 @@ async def process_transaction(
     rule_results = []
     is_fraud = False
 
-    # Применяем все правила
     context = {
         "transaction": {
             "amount": transaction_data.amount,
@@ -55,7 +53,7 @@ async def process_transaction(
         },
         "user": {"age": user.age, "region": user.region},
     }
-    is_fraud = False  # инициализация
+    is_fraud = False
 
     for rule in rules:
         try:
@@ -100,5 +98,7 @@ async def process_transaction(
     )
 
     await db.save_rule_results(transaction.id, rule_results)
+
+    await db.update_user_last_seen(target_user_id)
 
     return TransactionDecision(transaction=transaction, ruleResults=rule_results)

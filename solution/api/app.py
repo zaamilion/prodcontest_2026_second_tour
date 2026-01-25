@@ -26,13 +26,11 @@ async def startup():
     await auth_client.create_admin_if_not_exists()
 
 
-# main.py
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
     trace_id = str(uuid.uuid4())
     timestamp = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
-    # Получаем исходное тело запроса один раз
     try:
         body = await request.json()
     except:
@@ -42,11 +40,9 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     for error in exc.errors():
         field_path = ".".join(str(loc) for loc in error["loc"][1:])
 
-        # Извлекаем rejectedValue из исходного тела запроса
         rejected_value = None
         try:
-            # Разбиваем путь на части
-            path_parts = error["loc"][1:]  # пропускаем "body"
+            path_parts = error["loc"][1:]
             current = body
             for part in path_parts:
                 if isinstance(current, dict) and part in current:

@@ -1,4 +1,3 @@
-# db/models.py
 from sqlalchemy import (
     Column,
     String,
@@ -17,7 +16,6 @@ from sqlalchemy.orm import DeclarativeBase
 from datetime import datetime, timezone
 import uuid
 
-# Перечисления
 GENDER_ENUM = ("MALE", "FEMALE")
 MARITAL_STATUS_ENUM = ("SINGLE", "MARRIED", "DIVORCED", "WIDOWED")
 
@@ -32,7 +30,7 @@ class User(Base):
     id = Column(
         UUID(as_uuid=True),
         primary_key=True,
-        default=uuid.uuid4,  # генерируем UUID4 (рекомендуется вместо UUID1)
+        default=uuid.uuid4,
         unique=True,
         nullable=False,
     )
@@ -65,7 +63,7 @@ class AntiFraudRule(Base):
     id = Column(
         UUID(as_uuid=True),
         primary_key=True,
-        default=uuid.uuid4,  # генерируем UUID4 (рекомендуется вместо UUID1)
+        default=uuid.uuid4,
         unique=True,
         nullable=False,
     )
@@ -96,7 +94,7 @@ class Transaction(Base):
     user_id = Column(UUID(as_uuid=True), nullable=False)
     amount = Column(Float, nullable=False)
     currency = Column(String(3), nullable=False)
-    status = Column(String(20), nullable=False)  # APPROVED/DECLINED
+    status = Column(String(20), nullable=False)
     merchant_id = Column(String(64))
     merchant_category_code = Column(String(4))
     timestamp = Column(DateTime(timezone=True), nullable=False, index=True)
@@ -127,3 +125,15 @@ class RuleResultDB(Base):
     enabled = Column(Boolean, nullable=False)
     matched = Column(Boolean, nullable=False)
     description = Column(String(500), nullable=False)
+
+
+class UserActivity(Base):
+    __tablename__ = "user_activity"
+
+    user_id = Column("userId", UUID(as_uuid=True), primary_key=True)
+    last_seen_at = Column(
+        "lastSeenAt",
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+    )

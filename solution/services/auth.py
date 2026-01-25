@@ -91,6 +91,7 @@ class UserAuth:
     ) -> dict:
         user = await self.create_user(user_data, role)
         response = await self.create_access_token(user)
+        await db.update_user_last_seen(user.id)
         return response
 
     async def signin(self, email: str, password: str) -> dict:
@@ -111,6 +112,7 @@ class UserAuth:
                 detail="UNAUTHORIZED",
             )
         response = await self.create_access_token(user)
+        await db.update_user_last_seen(user.id)
         return response
 
     async def create_admin_if_not_exists(self):

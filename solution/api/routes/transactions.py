@@ -27,9 +27,8 @@ async def create_transaction(
     transaction: TransactionCreate,
     current_user=Depends(auth_client.get_current_user),
 ):
-    # Получаем профиль пользователя для контекста DSL
     user_profile = await db.get_user_profile_for_dsl(current_user.id)
-
+    await db.update_user_last_seen(current_user.id)
     result = await process_transaction(
         transaction_data=transaction,
         current_user_id=current_user.id,
@@ -63,11 +62,10 @@ async def get_transaction(
         raise HTTPException(
             status_code=403, detail="Cannot access other user's transactions"
         )
-
+    await db.update_user_last_seen(current_user.id)
     return transaction
 
 
-# routes/transactions.py
 @router.get("", response_model=PaginatedResponse)
 async def get_transactions_list(
     userId: Optional[str] = None,
@@ -93,7 +91,7 @@ async def get_transactions_list(
         page=page,
         size=size,
     )
-
+    await db.update_user_last_seen(current_user.id)
     return PaginatedResponse(items=transactions, page=page, size=size, total=total)
 
 
@@ -179,7 +177,7 @@ async def create_batch_transactions(
                     error=BatchError(code="PROCESSING_ERROR", message=str(e)),
                 )
             )
-
+    await db.update_user_last_seen(current_user.id)
     status_code = (
         status.HTTP_207_MULTI_STATUS if has_errors else status.HTTP_201_CREATED
     )

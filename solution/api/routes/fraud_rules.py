@@ -13,7 +13,7 @@ router = APIRouter(prefix="/fraud-rules", tags=["Anti-Fraud Rules"])
 async def validate_dsl(
     request: DslValidateRequest, current_user=Depends(get_current_user_if_admin)
 ):
-
+    await db.update_user_last_seen(current_user.id)
     return DslService.validate(request.dslExpression)
 
 
@@ -23,7 +23,6 @@ async def create_rule(
     rule: AntiFraudRuleCreate,
     current_user=Depends(get_current_user_if_admin),
 ):
-    # Валидация DSL
     validation = DslService.validate(rule.dslExpression)
     if not validation["isValid"]:
         return exceptions.DSL_VALIDATION_ERROR(request, validation["errors"])
@@ -31,11 +30,13 @@ async def create_rule(
     created = await db.create_anti_fraud_rule(rule)
     if not created:
         raise HTTPException(status_code=409, detail="RULE_NAME_ALREADY_EXISTS")
+    await db.update_user_last_seen(current_user.id)
     return created
 
 
 @router.get("", response_model=List[AntiFraudRuleResponse])
 async def get_rules_list(current_user=Depends(get_current_user_if_admin)):
+    await db.update_user_last_seen(current_user.id)
     return await db.get_all_anti_fraud_rules()
 
 
@@ -55,6 +56,7 @@ async def get_rule(
                 "details": {"ruleId": rule_id},
             },
         )
+    await db.update_user_last_seen(current_user.id)
     return rule
 
 
@@ -65,7 +67,6 @@ async def update_rule(
     update: AntiFraudRuleUpdate,
     current_user=Depends(get_current_user_if_admin),
 ):
-    # Валидация DSL
     validation = DslService.validate(update.dslExpression)
     if not validation["isValid"]:
         return exceptions.DSL_VALIDATION_ERROR(request, validation["errors"])
@@ -80,6 +81,7 @@ async def update_rule(
                 "details": {"ruleId": rule_id},
             },
         )
+    await db.update_user_last_seen(current_user.id)
     return updated
 
 
@@ -99,3 +101,4 @@ async def delete_rule(
                 "details": {"ruleId": rule_id},
             },
         )
+    await db.update_user_last_seen(current_user.id)

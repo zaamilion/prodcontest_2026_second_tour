@@ -1,4 +1,3 @@
-# db/schemas.py
 from pydantic import (
     BaseModel,
     Field,
@@ -121,7 +120,7 @@ class AntiFraudRuleCreate(BaseModel):
     description: Optional[str] = Field(None, max_length=500)
     dslExpression: str = Field(..., min_length=3, max_length=2000)
     enabled: bool = True
-    priority: int = Field(100, ge=1)  # исправлена опечатка
+    priority: int = Field(100, ge=1)
 
 
 class AntiFraudRuleUpdate(BaseModel):
@@ -164,7 +163,7 @@ class DslValidateRequest(BaseModel):
 class DslValidateResponse(BaseModel):
     isValid: bool
     normalizedExpression: Optional[str]
-    errors: List[dict]  # [{"code": "...", "message": "..."}]
+    errors: List[dict]
 
 
 class AntiFraudRuleCreate(BaseModel):
@@ -176,7 +175,7 @@ class AntiFraudRuleCreate(BaseModel):
 
 
 class AntiFraudRuleUpdate(AntiFraudRuleCreate):
-    pass  # PUT требует все поля
+    pass
 
 
 class Location(BaseModel):
@@ -218,9 +217,8 @@ class Location(BaseModel):
         return self
 
 
-# --- Transaction Create ---
 class TransactionCreate(BaseModel):
-    userId: Optional[str] = None  # Только для ADMIN
+    userId: Optional[str] = None
     amount: float = Field(..., ge=0.01, le=999999999.99)
     currency: str = Field(..., min_length=3, max_length=3)
     timestamp: datetime
@@ -228,7 +226,7 @@ class TransactionCreate(BaseModel):
     merchantCategoryCode: Optional[str] = Field(None, min_length=4, max_length=4)
     ipAddress: Optional[str] = Field(None, max_length=64)
     deviceId: Optional[str] = Field(None, max_length=128)
-    channel: Optional[str] = None  # "WEB", "MOBILE", "POS", "OTHER"
+    channel: Optional[str] = None
     location: Optional[Location] = None
     metadata: Optional[Dict[str, Any]] = None
 
@@ -261,7 +259,6 @@ class TransactionCreate(BaseModel):
         return v
 
 
-# --- Rule Result ---
 class RuleResult(BaseModel):
     ruleId: str
     ruleName: str
@@ -278,13 +275,12 @@ class RuleResult(BaseModel):
         return v
 
 
-# --- Transaction Response ---
 class TransactionResponse(BaseModel):
     id: str
     userId: str
     amount: float
     currency: str
-    status: str  # "APPROVED" or "DECLINED"
+    status: str
     merchantId: Optional[str] = None
     merchantCategoryCode: Optional[str] = None
     timestamp: datetime
@@ -300,16 +296,14 @@ class TransactionResponse(BaseModel):
         json_encoders = {datetime: lambda v: v.isoformat().replace("+00:00", "Z")}
 
 
-# --- Full Transaction Response ---
 class TransactionDecision(BaseModel):
     transaction: TransactionResponse
     ruleResults: List[RuleResult]
 
 
-# --- Filters for GET /transactions ---
 class TransactionFilters(BaseModel):
     userId: Optional[str] = None
-    status: Optional[str] = None  # "APPROVED", "DECLINED"
+    status: Optional[str] = None
     isFraud: Optional[bool] = None
     from_: Optional[datetime] = Field(None, alias="from")
     to: Optional[datetime] = None
@@ -329,8 +323,8 @@ class FieldError(BaseModel):
 class ValidationErrorResponse(BaseModel):
     code: str = "VALIDATION_FAILED"
     message: str = "Некоторые поля не прошли валидацию"
-    traceId: str  # UUID для трейсинга
-    timestamp: str  # ISO 8601
+    traceId: str
+    timestamp: str
     path: str
     fieldErrors: List[FieldError]
 
@@ -367,7 +361,7 @@ class BatchError(BaseModel):
 
 class BatchDecisionItem(BaseModel):
     index: int
-    decision: TransactionDecision  # ваша существующая модель
+    decision: TransactionDecision
 
 
 class BatchErrorItem(BaseModel):

@@ -81,11 +81,6 @@ class _DslToAst(Transformer):
         return {"type": "or", "expressions": items}
 
 
-# --- Остальной код без изменений ---
-# (семантическая проверка, нормализация, уровень поддержки, сервис)
-
-
-# --- Семантическая проверка ---
 def _semantic_check(ast: dict) -> List[dict]:
     errors = []
     allowed_fields = set(_ALLOWED_FIELDS)
@@ -121,7 +116,6 @@ def _semantic_check(ast: dict) -> List[dict]:
     return errors
 
 
-# --- Нормализация ---
 def _ast_to_dsl(ast: dict, parent_prec=0) -> str:
     PREC = {"or": 1, "and": 2, "not": 3, "comparison": 4}
     node_type = ast.get("type")

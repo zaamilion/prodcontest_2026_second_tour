@@ -56,12 +56,9 @@ async def get_transactions_timeseries(
     channel: Optional[str] = Query(None),
     current_user=Depends(get_current_user_if_admin),
 ):
-
-    # Валидация периода
     if from_ >= to:
         raise HTTPException(status_code=422, detail="'from' must be less than 'to'")
 
-    # Проверка ограничений по периоду
     period_length = to - from_
     if groupBy == "hour" and period_length > timedelta(days=7):
         raise HTTPException(
@@ -72,8 +69,9 @@ async def get_transactions_timeseries(
             status_code=422,
             detail="For 'day' or 'week' grouping, period cannot exceed 90 days",
         )
-    points = await db.get_transactions_timeseries(from_, to, groupBy, channel)
 
+    points = await db.get_transactions_timeseries(from_, to, groupBy, channel)
+    await db.update_user_last_seen(current_user.id)
     return TimeSeriesResponse(points=points)
 
 
@@ -84,11 +82,6 @@ async def get_rules_match_stats(
     top: int = Query(20, ge=1, le=100),
     current_user=Depends(get_current_user_if_admin),
 ):
-    # Только для ADMIN
-    if current_user.role != "ADMIN":
-        raise HTTPException(status_code=403, detail="FORBIDDEN")
-
-    # Устанавливаем период по умолчанию (последние 30 дней)
     now = datetime.now(timezone.utc)
     if from_ is None and to is None:
         to = now
@@ -98,16 +91,14 @@ async def get_rules_match_stats(
             status_code=422, detail="Both 'from' and 'to' must be provided"
         )
 
-    # Валидация периода
     if from_ >= to:
         raise HTTPException(status_code=422, detail="'from' must be less than 'to'")
 
     if (to - from_) > timedelta(days=90):
         raise HTTPException(status_code=422, detail="Period cannot exceed 90 days")
 
-    # Получаем статистику из БД
     stats = await db.get_rules_match_stats(from_, to, top)
-
+    await db.update_user_last_seen(current_user.id)
     return RulesMatchStatsResponse(items=stats)
 
 
@@ -127,13 +118,11 @@ async def get_merchants_risk_stats(
         raise HTTPException(
             status_code=422, detail="Both 'from' and 'to' must be provided"
         )
-
-    # Валидация периода
     if from_ >= to:
         raise HTTPException(status_code=422, detail="'from' must be less than 'to'")
     if (to - from_) > timedelta(days=90):
         raise HTTPException(status_code=422, detail="Period cannot exceed 90 days")
-
+    await db.update_user_last_seen(current_user.id)
     stats = await db.get_merchants_risk_stats(from_, to, merchantCategoryCode, top)
     return MerchantsRiskResponse(items=stats)
 
@@ -143,10 +132,10 @@ async def get_user_risk_profile(
     id: str,
     current_user=Depends(get_current_user_if_admin),
 ):
-    # Проверка существования пользователя
+
     user = await db.get_user_by_id(id)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
-
+    await db.update_user_last_seen(current_user.id)
     profile = await db.get_user_risk_profile(id)
     return UserRiskProfile(**profile)

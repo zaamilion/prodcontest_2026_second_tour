@@ -19,6 +19,7 @@ async def get_users_list(
     current_user=Depends(auth_client.get_current_user),
 ):
     await require_admin(current_user.role)
+    await db.update_user_last_seen(current_user.id)
     return await db.get_users_paginated(page=page, size=size)
 
 
@@ -27,12 +28,15 @@ async def create_user_by_admin(
     user_data: schemas.UserCreateByAdmin,
     current_user=Depends(get_current_user_if_admin),
 ):
+
     user = await auth_client.create_user(user_data, user_data.role)
+    await db.update_user_last_seen(current_user.id)
     return user
 
 
 @router.get("/me")
 async def get_me(current_user=Depends(auth_client.get_current_user)):
+    await db.update_user_last_seen(current_user.id)
     return current_user
 
 
@@ -48,6 +52,7 @@ async def update_me(
     updated_user = await db.update_user_full(
         current_user.id, update_data, current_user.role
     )
+    await db.update_user_last_seen(current_user.id)
     return updated_user
 
 
@@ -67,7 +72,7 @@ async def get_user_by_id(
                 "details": {"userId": str(user_id)},
             },
         )
-
+    await db.update_user_last_seen(current_user.id)
     return target_user
 
 
@@ -91,6 +96,7 @@ async def update_user_by_id(
     updated_user = await db.update_user_full(
         target_user.id, update_data, current_user.role
     )
+    await db.update_user_last_seen(current_user.id)
     return updated_user
 
 
@@ -109,4 +115,5 @@ async def delete_user(
                 "details": {"userId": user_id},
             },
         )
+    await db.update_user_last_seen(current_user.id)
     return None

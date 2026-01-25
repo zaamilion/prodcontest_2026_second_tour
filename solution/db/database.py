@@ -1,11 +1,10 @@
-# db/database.py
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy import select, insert, update, func, distinct
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.sql import case, text, distinct
 from configs.settings import settings
-from .models import User, Base, AntiFraudRule, RuleResultDB, Transaction
+from .models import User, Base, AntiFraudRule, RuleResultDB, Transaction, UserActivity
 from .schemas import (
     UserCreate,
     UserUpdateBase,
@@ -93,7 +92,7 @@ class Database:
                 return UserResponse.model_validate(user_obj)
             except IntegrityError:
                 await session.rollback()
-                return None  # email уже существует
+                return None
 
     async def update_user_full(
         self,
@@ -102,7 +101,6 @@ class Database:
         editor_role: str,
     ) -> Optional[UserResponse]:
         async with self.async_session() as session:
-            # Базовые поля, которые может менять любой
             values = {
                 "fullName": update_data.fullName,
                 "age": update_data.age,
@@ -111,9 +109,7 @@ class Database:
                 "maritalStatus": update_data.maritalStatus,
             }
 
-            # Только ADMIN может менять role и isActive
             if editor_role == "ADMIN":
-                # Добавляем только если они есть в модели (они будут None, если не переданы)
                 if hasattr(update_data, "role") and update_data.role is not None:
                     values["role"] = update_data.role
                 if (
@@ -192,7 +188,6 @@ class Database:
         offset = page * size
 
         async with self.async_session() as session:
-            # Подсчёт общего количества
             total_stmt = select(func.count(User.id))
             total_result = await session.execute(total_stmt)
             total = total_result.scalar_one()
@@ -200,7 +195,6 @@ class Database:
             result = await session.execute(stmt)
             users = result.scalars().all()
 
-            # Конвертация в Pydantic-модели
             items = [UserResponse.model_validate(user) for user in users]
 
             return {
@@ -262,7 +256,6 @@ class Database:
         self, ruleId: str, update_data: AntiFraudRuleUpdate
     ) -> Optional[AntiFraudRuleResponse]:
         async with self.async_session() as session:
-            # Фильтруем только переданные поля
             values = {
                 k: v for k, v in update_data.model_dump().items() if v is not None
             }
@@ -342,9 +335,7 @@ class Database:
                     location_latitude=location.latitude if location else None,
                     location_longitude=location.longitude if location else None,
                     is_fraud=is_fraud,
-                    metadata_json=(
-                        json.dumps(metadata) if metadata else None
-                    ),  # ← Сохраняем как JSON
+                    metadata_json=(json.dumps(metadata) if metadata else None),
                 )
                 .returning(Transaction)
             )
@@ -375,9 +366,7 @@ class Database:
                 ),
                 isFraud=tx.is_fraud,
                 createdAt=tx.created_at,
-                metadata=(
-                    json.loads(tx.metadata_json) if tx.metadata_json else None
-                ),  # ← ИСПРАВЛЕНО!
+                metadata=(json.loads(tx.metadata_json) if tx.metadata_json else None),
             )
 
     async def save_rule_results(
@@ -449,7 +438,6 @@ class Database:
                 createdAt=tx.created_at,
             )
 
-            # Возвращаем TransactionDecision (не TransactionDecisionResponse!)
             return TransactionDecision(
                 transaction=transaction_response, ruleResults=rule_results
             )
@@ -476,7 +464,6 @@ class Database:
             result = await session.execute(stmt)
             transactions = result.scalars().all()
 
-            # Для каждого транзакции получаем результаты правил
             results = []
             for tx in transactions:
                 full_tx = await self.get_transaction_with_rules(str(tx.id))
@@ -486,7 +473,7 @@ class Database:
 
     async def get_transactions_with_count(
         self,
-        user_id: Optional[str] = None,  # Теперь может быть None
+        user_id: Optional[str] = None,
         status: Optional[str] = None,
         is_fraud: Optional[bool] = None,
         from_time: Optional[datetime] = None,
@@ -495,16 +482,13 @@ class Database:
         size: int = 20,
     ):
         async with self.async_session() as session:
-            # Базовый запрос
             count_stmt = select(func.count(Transaction.id))
             stmt = select(Transaction)
 
-            # Фильтр по пользователю (только если user_id не None)
             if user_id is not None:
                 count_stmt = count_stmt.where(Transaction.user_id == user_id)
                 stmt = stmt.where(Transaction.user_id == user_id)
 
-            # Остальные фильтры
             if status:
                 count_stmt = count_stmt.where(Transaction.status == status)
                 stmt = stmt.where(Transaction.status == status)
@@ -518,11 +502,9 @@ class Database:
                 count_stmt = count_stmt.where(Transaction.timestamp <= to_time)
                 stmt = stmt.where(Transaction.timestamp <= to_time)
 
-            # Подсчёт общего количества
             count_result = await session.execute(count_stmt)
             total = count_result.scalar_one()
 
-            # Получение транзакций
             stmt = stmt.order_by(Transaction.timestamp.desc())
             stmt = stmt.offset(page * size).limit(size)
 
@@ -537,7 +519,6 @@ class Database:
 
     async def get_stats_overview(self, from_time: datetime, to_time: datetime):
         async with self.async_session() as session:
-            # Общая статистика
             total_tx = func.count(Transaction.id).label("volume")
             total_gmv = func.sum(Transaction.amount).label("gmv")
             approved_count = func.sum(
@@ -566,7 +547,6 @@ class Database:
             approval_rate = round(approved_count / volume, 2)
             decline_rate = round(1 - approval_rate, 2)
 
-            # Топ-10 рисковых мерчантов
             merchant_stats = (
                 select(
                     Transaction.merchant_id,
@@ -630,7 +610,6 @@ class Database:
         self, from_time: datetime, to_time: datetime, group_by: str, channel: str = None
     ):
         async with self.async_session() as session:
-            # Определяем интервал группировки
             if group_by == "hour":
                 interval = "1 hour"
                 bucket_expr = func.date_trunc("hour", Transaction.timestamp)
@@ -639,14 +618,12 @@ class Database:
                 bucket_expr = func.date_trunc("day", Transaction.timestamp)
             elif group_by == "week":
                 interval = "1 week"
-                # Начало недели (понедельник)
                 bucket_expr = func.date_trunc(
                     "week", Transaction.timestamp + text("interval '1 day'")
                 ) - text("interval '1 day'")
             else:
                 raise ValueError(f"Unsupported group_by: {group_by}")
 
-            # Базовый запрос
             query = select(
                 bucket_expr.label("bucket_start"),
                 func.count(Transaction.id).label("tx_count"),
@@ -656,21 +633,16 @@ class Database:
                 ),
             ).where(Transaction.timestamp >= from_time, Transaction.timestamp < to_time)
 
-            # Фильтр по каналу
             if channel:
                 query = query.where(Transaction.channel == channel)
 
-            # Группировка и сортировка
             query = query.group_by(bucket_expr).order_by(bucket_expr)
 
             result = await session.execute(query)
             rows = result.fetchall()
-
-            # Создаём все бакеты в периоде (включая пустые)
             points = []
             current_bucket = from_time.replace(tzinfo=timezone.utc)
 
-            # Определяем шаг
             if group_by == "hour":
                 step = timedelta(hours=1)
             elif group_by == "day":
@@ -678,7 +650,6 @@ class Database:
             elif group_by == "week":
                 step = timedelta(weeks=1)
 
-            # Создаём словарь результатов
             results_dict = {}
             for row in rows:
                 bucket_key = row.bucket_start.replace(tzinfo=timezone.utc)
@@ -688,7 +659,6 @@ class Database:
                     "approved_count": row.approved_count or 0,
                 }
 
-            # Заполняем все бакеты
             while current_bucket < to_time:
                 bucket_end = current_bucket + step
                 if bucket_end > to_time:
@@ -729,7 +699,6 @@ class Database:
         self, from_time: datetime, to_time: datetime, top: int
     ):
         async with self.async_session() as session:
-            # Сначала получаем общее количество DECLINED транзакций в периоде
             total_declined_stmt = select(func.count(Transaction.id)).where(
                 Transaction.timestamp >= from_time,
                 Transaction.timestamp < to_time,
@@ -741,7 +710,6 @@ class Database:
             if total_declined == 0:
                 return []
 
-            # Статистика по правилам
             rule_stats_stmt = (
                 select(
                     RuleResultDB.rule_id,
@@ -766,12 +734,8 @@ class Database:
 
             rule_stats_result = await session.execute(rule_stats_stmt)
             rule_stats_rows = rule_stats_result.fetchall()
-
-            # Для каждого правила считаем shareOfDeclines
-            # Нужно получить количество DECLINED транзакций, где сработало это правило
             stats_items = []
             for row in rule_stats_rows:
-                # Считаем количество DECLINED транзакций для этого правила
                 declined_count_stmt = (
                     select(func.count(distinct(Transaction.id)))
                     .select_from(RuleResultDB)
@@ -869,7 +833,6 @@ class Database:
             past_24h = now - timedelta(hours=24)
             past_30d = now - timedelta(days=30)
 
-            # Метрики за 24 часа
             metrics_24h = select(
                 func.count(Transaction.id).label("tx_count"),
                 func.sum(Transaction.amount).label("gmv"),
@@ -889,9 +852,7 @@ class Database:
             distinct_devices_24h = row_24h.distinct_devices or 0
             distinct_ips_24h = row_24h.distinct_ips or 0
             distinct_cities_24h = row_24h.distinct_cities or 0
-            last_seen_at = row_24h.last_seen
 
-            # Decline rate за 30 дней
             decline_30d = select(
                 func.count(Transaction.id).label("total_tx"),
                 func.sum(case((Transaction.status == "DECLINED", 1), else_=0)).label(
@@ -907,6 +868,11 @@ class Database:
             decline_rate_30d = (
                 round(declined_30d / total_30d, 2) if total_30d > 0 else 0.0
             )
+            activity_stmt = select(UserActivity.last_seen_at).where(
+                UserActivity.user_id == user_id
+            )
+            activity_result = await session.execute(activity_stmt)
+            last_seen_at = activity_result.scalar_one_or_none()
 
             return {
                 "userId": user_id,
@@ -918,6 +884,26 @@ class Database:
                 "declineRate_30d": decline_rate_30d,
                 "lastSeenAt": last_seen_at,
             }
+
+    async def update_user_last_seen(self, user_id: str):
+        """Обновляет или создаёт запись активности пользователя"""
+        async with self.async_session() as session:
+            now = datetime.now(timezone.utc)
+
+            stmt = (
+                update(UserActivity)
+                .where(UserActivity.user_id == user_id)
+                .values(last_seen_at=now)
+            )
+            result = await session.execute(stmt)
+
+            if result.rowcount == 0:
+                insert_stmt = insert(UserActivity).values(
+                    user_id=user_id, last_seen_at=now
+                )
+                await session.execute(insert_stmt)
+
+            await session.commit()
 
 
 db = Database()
