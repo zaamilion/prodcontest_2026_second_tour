@@ -174,7 +174,7 @@ class AntiFraudRuleUpdate(AntiFraudRuleCreate):
 
 # schemas.py
 class Location(BaseModel):
-    country: str = Field(..., min_length=2, max_length=2)
+    country: str = Field(None, min_length=2, max_length=2)
     city: Optional[str] = Field(None, max_length=128)
     latitude: Optional[float] = None
     longitude: Optional[float] = None
