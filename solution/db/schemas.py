@@ -198,6 +198,13 @@ class Location(BaseModel):
                 raise ValueError(f"Latitude must be between -90 and 90, got {v}")
         return v
 
+    @validator("longitude")
+    def validate_latitude(cls, v, values):
+        if v is not None:
+            if v < -90 or v > 90:
+                raise ValueError(f"Longitude must be between -90 and 90, got {v}")
+        return v
+
     @model_validator(mode="after")
     def validate_coordinates(self):
         latitude = self.latitude
@@ -207,14 +214,6 @@ class Location(BaseModel):
             latitude is None and longitude is not None
         ):
             raise ValueError("Latitude and longitude must be provided together")
-
-        if latitude is not None:
-            if latitude < -90 or latitude > 90:
-                raise ValueError("Latitude must be between -90 and 90")
-        if longitude is not None:
-            if longitude < -180 or longitude > 180:
-                raise ValueError("Longitude must be between -180 and 180")
-
         return self
 
 
